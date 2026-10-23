@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "core/shortcuts.h"
 #include "ui/widgets/elastic_scroll.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/painter.h"
@@ -22,7 +23,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QTimer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
-#include <QtGui/QShortcut>
 #include <QtGui/QStyleHints>
 #include <QtWidgets/QTextEdit>
 
@@ -74,12 +74,11 @@ public:
 
 private:
 	[[nodiscard]] bool routeToVim(not_null<QKeyEvent*> e);
-	[[nodiscard]] int halfPageDirection(not_null<QKeyEvent*> e) const;
-	void scrollHistory(int direction);
-	void updateFieldShortcuts();
+	[[nodiscard]] float64 pageStep(not_null<QKeyEvent*> e) const;
+	void scrollHistory(float64 pages);
 	[[nodiscard]] bool wantsEscape();
 	[[nodiscard]] std::unique_ptr<QKeyEvent> latinized(
-		not_null<QKeyEvent*> e) const;
+		not_null<QKeyEvent*> e);
 	void enterInsertIfEmpty();
 	void updateCursorWidth();
 	void submit();
@@ -90,6 +89,7 @@ private:
 	rpl::variable<QString> _status;
 	bool _insert = false;
 	bool _commandLine = false;
+	bool _awaitingChar = false;
 
 };
 
@@ -106,7 +106,6 @@ Handler::Handler(not_null<Ui::InputField*> field)
 	});
 	modeChanged.set([=](bool insert) {
 		_insert = insert;
-		updateFieldShortcuts();
 	});
 	commandBufferChanged.set([=](
 			const QString &text,
@@ -130,7 +129,7 @@ Handler::Handler(not_null<Ui::InputField*> field)
 	}
 	installEventFilter();
 	setupWidget();
-	updateFieldShortcuts();
+	QCoreApplication::instance()->installEventFilter(this);
 }
 
 rpl::producer<QString> Handler::statusValue() const {
@@ -138,17 +137,30 @@ rpl::producer<QString> Handler::statusValue() const {
 }
 
 bool Handler::eventFilter(QObject *o, QEvent *e) {
-	if (o != _editor.get()) {
-		return FakeVimHandler::eventFilter(o, e);
-	}
 	const auto type = e->type();
+	if (o != _editor.get()) {
+		if (type == QEvent::ShortcutOverride
+			&& _editor->hasFocus()
+			&& pageStep(static_cast<QKeyEvent*>(e)) != 0.) {
+			e->accept();
+			return true;
+		}
+		return false;
+	}
 	if (type == QEvent::KeyPress || type == QEvent::ShortcutOverride) {
 		const auto key = static_cast<QKeyEvent*>(e);
-		if (const auto direction = halfPageDirection(key)) {
+		if (const auto pages = pageStep(key); pages != 0.) {
 			if (type == QEvent::KeyPress) {
-				scrollHistory(direction);
+				scrollHistory(pages);
 			}
 			e->accept();
+			return true;
+		}
+		if (type == QEvent::KeyPress
+			&& !_insert
+			&& !_commandLine
+			&& key->text() == u"/"_q) {
+			Shortcuts::Launch(Shortcuts::Command::Search);
 			return true;
 		}
 		if (!routeToVim(key)) {
@@ -210,33 +222,29 @@ bool Handler::routeToVim(not_null<QKeyEvent*> e) {
 	return true;
 }
 
-int Handler::halfPageDirection(not_null<QKeyEvent*> e) const {
+float64 Handler::pageStep(not_null<QKeyEvent*> e) const {
 	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
 	if (_insert || _commandLine || mods != Qt::ControlModifier) {
-		return 0;
+		return 0.;
 	}
 	switch (e->key()) {
 	case Qt::Key_U:
-	case 0x0413: return -1; // Cyrillic Ghe, U on the Russian layout
+	case 0x0413: return -0.5; // Cyrillic letters on the Latin keys' places
 	case Qt::Key_D:
-	case 0x0412: return 1; // Cyrillic Ve, D on the Russian layout
+	case 0x0412: return 0.5;
+	case Qt::Key_B:
+	case 0x0418: return -1.;
+	case Qt::Key_F:
+	case 0x0410: return 1.;
 	}
-	return 0;
+	return 0.;
 }
 
-void Handler::scrollHistory(int direction) {
+void Handler::scrollHistory(float64 pages) {
 	if (const auto scroll = FindHistoryScroll(_field)) {
-		const auto top = scroll->scrollTop() + direction * scroll->height() / 2;
+		const auto top = scroll->scrollTop()
+			+ int(base::SafeRound(pages * scroll->height()));
 		scroll->scrollToY(std::clamp(top, 0, scroll->scrollTopMax()));
-	}
-}
-
-void Handler::updateFieldShortcuts() {
-	const auto underline = QKeySequence(QKeySequence::Underline);
-	for (const auto shortcut : _editor->findChildren<QShortcut*>()) {
-		if (shortcut->key() == underline) {
-			shortcut->setEnabled(_insert);
-		}
 	}
 }
 
@@ -251,16 +259,25 @@ bool Handler::wantsEscape() {
 }
 
 std::unique_ptr<QKeyEvent> Handler::latinized(
-		not_null<QKeyEvent*> e) const {
+		not_null<QKeyEvent*> e) {
 	const auto text = e->text();
 	if (_insert || _commandLine || text.size() != 1) {
 		return nullptr;
 	}
 	const auto index = kCyrillic.indexOf(text[0]);
+	const auto latin = (index < 0) ? text[0] : kLatin[index];
+	if (e->type() == QEvent::KeyPress) {
+		const auto argument = base::take(_awaitingChar);
+		if (argument) {
+			return nullptr;
+		}
+		_awaitingChar = u"fFtTr"_q.contains(latin);
+	} else if (_awaitingChar) {
+		return nullptr;
+	}
 	if (index < 0) {
 		return nullptr;
 	}
-	const auto latin = kLatin[index];
 	const auto key = latin.isLetter()
 		? (Qt::Key_A + (latin.toUpper().unicode() - 'A'))
 		: int(latin.unicode());
