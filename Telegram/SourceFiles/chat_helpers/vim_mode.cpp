@@ -19,7 +19,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QFileInfo>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTimer>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
+#include <QtGui/QStyleHints>
 #include <QtWidgets/QTextEdit>
 
 namespace ChatHelpers {
@@ -88,7 +90,7 @@ Handler::Handler(not_null<Ui::InputField*> field)
 			int,
 			int) {
 		_commandLine = (cursorPos != -1);
-		_status = text;
+		_status = _commandLine ? text : QString();
 	});
 	handleExCommandRequested.set([=](bool *handled, const ExCommand &cmd) {
 		if (cmd.cmd == u"w"_q || cmd.cmd == u"wq"_q || cmd.cmd == u"x"_q) {
@@ -291,6 +293,7 @@ void SetupIndicator(
 } // namespace
 
 void InitVimMode(not_null<Ui::InputField*> field) {
+	QGuiApplication::styleHints()->setCursorFlashTime(0);
 	const auto handler = new Handler(field);
 	SetupIndicator(field, handler->statusValue());
 }
