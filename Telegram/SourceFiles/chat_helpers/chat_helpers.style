@@ -1901,3 +1901,6 @@ aiComposeBodyLabel: FlatLabel(defaultFlatLabel) {
 		}
 	}
 }
+
+vimModeFont: font(11px);
+vimModePadding: margins(6px, 2px, 6px, 2px);
