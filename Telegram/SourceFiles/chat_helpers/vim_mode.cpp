@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QStyleHints>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QTextEdit>
 
 namespace ChatHelpers {
@@ -58,12 +59,13 @@ private:
 	[[nodiscard]] std::unique_ptr<QKeyEvent> latinized(
 		not_null<QKeyEvent*> e) const;
 	void enterInsertIfEmpty();
-	void updateCursorWidth();
+	void updateCursor();
 	void submit();
 
 	const not_null<Ui::InputField*> _field;
 	const not_null<QTextEdit*> _editor;
 	const int _thinCursorWidth = 1;
+	const not_null<Ui::RpWidget*> _block;
 	rpl::variable<QString> _status;
 	bool _insert = false;
 	bool _commandLine = false;
@@ -74,12 +76,23 @@ Handler::Handler(not_null<Ui::InputField*> field)
 : FakeVimHandler(field->rawTextEdit(), field->rawTextEdit())
 , _field(field)
 , _editor(field->rawTextEdit())
-, _thinCursorWidth(_editor->cursorWidth()) {
+, _thinCursorWidth(_editor->cursorWidth())
+, _block(Ui::CreateChild<Ui::RpWidget>(_editor->viewport())) {
+	_block->setAttribute(Qt::WA_TransparentForMouseEvents);
+	_block->hide();
+	_block->paintRequest() | rpl::on_next([=] {
+		auto p = QPainter(_block);
+		p.setCompositionMode(QPainter::CompositionMode_Difference);
+		p.fillRect(_block->rect(), Qt::white);
+	}, _block->lifetime());
+	connect(_editor->verticalScrollBar(), &QScrollBar::valueChanged, this, [=] {
+		updateCursor();
+	});
 	connect(_editor, &QObject::destroyed, [=] {
 		disconnectFromEditor();
 	});
 	connect(_editor, &QTextEdit::cursorPositionChanged, this, [=] {
-		updateCursorWidth();
+		updateCursor();
 	});
 	modeChanged.set([=](bool insert) {
 		_insert = insert;
@@ -133,7 +146,7 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 			e->setAccepted(mapped->isAccepted());
 		}
 		if (type == QEvent::KeyPress) {
-			updateCursorWidth();
+			updateCursor();
 		}
 		if (handled || type != QEvent::KeyPress) {
 			return handled;
@@ -145,7 +158,7 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 		enterInsertIfEmpty();
 	}
 	if (type == QEvent::FocusIn || type == QEvent::FocusOut) {
-		updateCursorWidth();
+		updateCursor();
 	}
 	return result;
 }
@@ -215,22 +228,28 @@ void Handler::enterInsertIfEmpty() {
 	}
 }
 
-void Handler::updateCursorWidth() {
-	auto cursor = _editor->textCursor();
-	cursor.clearSelection();
-	if (!_editor->overwriteMode() || cursor.atBlockEnd()) {
-		_editor->setExtraSelections({});
-		_editor->setCursorWidth(_editor->overwriteMode()
-			? _editor->fontMetrics().horizontalAdvance(QChar(' '))
-			: _thinCursorWidth);
+void Handler::updateCursor() {
+	if (!_editor->overwriteMode()) {
+		_block->hide();
+		_editor->setCursorWidth(_thinCursorWidth);
 		return;
 	}
-	cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
-	auto block = QTextEdit::ExtraSelection{ .cursor = cursor };
-	block.format.setBackground(st::windowFg);
-	block.format.setForeground(st::historyComposeAreaBg);
+	auto cursor = _editor->textCursor();
+	cursor.clearSelection();
+	const auto from = _editor->cursorRect(cursor);
+	const auto metrics = _editor->fontMetrics();
+	auto width = metrics.horizontalAdvance(QChar('0'));
+	if (!cursor.atBlockEnd()) {
+		cursor.movePosition(QTextCursor::NextCharacter);
+		const auto till = _editor->cursorRect(cursor);
+		if (till.top() == from.top() && till.x() > from.x()) {
+			width = std::max(width, till.x() - from.x());
+		}
+	}
 	_editor->setCursorWidth(0);
-	_editor->setExtraSelections({ block });
+	_block->setGeometry(from.x(), from.y(), width, from.height());
+	_block->show();
+	_block->update();
 }
 
 void Handler::submit() {
