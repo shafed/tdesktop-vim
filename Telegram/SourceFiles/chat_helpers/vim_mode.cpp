@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "ui/widgets/elastic_scroll.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/painter.h"
 #include "ui/rp_widget.h"
@@ -21,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QTimer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
+#include <QtGui/QShortcut>
 #include <QtGui/QStyleHints>
 #include <QtWidgets/QTextEdit>
 
@@ -44,6 +46,24 @@ const auto kLatin = u"`qwertyuiop[]asdfghjkl;'zxcvbnm,."
 	return (key == Qt::Key_Return) || (key == Qt::Key_Enter);
 }
 
+[[nodiscard]] Ui::ElasticScroll *FindHistoryScroll(not_null<QWidget*> field) {
+	for (auto w = field->parentWidget(); w; w = w->parentWidget()) {
+		auto result = (Ui::ElasticScroll*)nullptr;
+		for (const auto child : w->children()) {
+			const auto scroll = dynamic_cast<Ui::ElasticScroll*>(child);
+			if (scroll
+				&& scroll->isVisible()
+				&& (!result || scroll->height() > result->height())) {
+				result = scroll;
+			}
+		}
+		if (result) {
+			return result;
+		}
+	}
+	return nullptr;
+}
+
 class Handler final : public FakeVimHandler {
 public:
 	explicit Handler(not_null<Ui::InputField*> field);
@@ -54,6 +74,9 @@ public:
 
 private:
 	[[nodiscard]] bool routeToVim(not_null<QKeyEvent*> e);
+	[[nodiscard]] int halfPageDirection(not_null<QKeyEvent*> e) const;
+	void scrollHistory(int direction);
+	void updateFieldShortcuts();
 	[[nodiscard]] bool wantsEscape();
 	[[nodiscard]] std::unique_ptr<QKeyEvent> latinized(
 		not_null<QKeyEvent*> e) const;
@@ -83,6 +106,7 @@ Handler::Handler(not_null<Ui::InputField*> field)
 	});
 	modeChanged.set([=](bool insert) {
 		_insert = insert;
+		updateFieldShortcuts();
 	});
 	commandBufferChanged.set([=](
 			const QString &text,
@@ -106,6 +130,7 @@ Handler::Handler(not_null<Ui::InputField*> field)
 	}
 	installEventFilter();
 	setupWidget();
+	updateFieldShortcuts();
 }
 
 rpl::producer<QString> Handler::statusValue() const {
@@ -119,6 +144,13 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 	const auto type = e->type();
 	if (type == QEvent::KeyPress || type == QEvent::ShortcutOverride) {
 		const auto key = static_cast<QKeyEvent*>(e);
+		if (const auto direction = halfPageDirection(key)) {
+			if (type == QEvent::KeyPress) {
+				scrollHistory(direction);
+			}
+			e->accept();
+			return true;
+		}
 		if (!routeToVim(key)) {
 			if (type == QEvent::KeyPress && IsEnter(key->key())) {
 				QTimer::singleShot(0, this, [=] { enterInsertIfEmpty(); });
@@ -176,6 +208,36 @@ bool Handler::routeToVim(not_null<QKeyEvent*> e) {
 			&& (key < Qt::Key_0 || key > Qt::Key_9);
 	}
 	return true;
+}
+
+int Handler::halfPageDirection(not_null<QKeyEvent*> e) const {
+	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+	if (_insert || _commandLine || mods != Qt::ControlModifier) {
+		return 0;
+	}
+	switch (e->key()) {
+	case Qt::Key_U:
+	case 0x0413: return -1; // Cyrillic Ghe, U on the Russian layout
+	case Qt::Key_D:
+	case 0x0412: return 1; // Cyrillic Ve, D on the Russian layout
+	}
+	return 0;
+}
+
+void Handler::scrollHistory(int direction) {
+	if (const auto scroll = FindHistoryScroll(_field)) {
+		const auto top = scroll->scrollTop() + direction * scroll->height() / 2;
+		scroll->scrollToY(std::clamp(top, 0, scroll->scrollTopMax()));
+	}
+}
+
+void Handler::updateFieldShortcuts() {
+	const auto underline = QKeySequence(QKeySequence::Underline);
+	for (const auto shortcut : _editor->findChildren<QShortcut*>()) {
+		if (shortcut->key() == underline) {
+			shortcut->setEnabled(_insert);
+		}
+	}
 }
 
 bool Handler::wantsEscape() {
