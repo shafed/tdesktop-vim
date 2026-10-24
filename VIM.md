@@ -43,6 +43,7 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `+`                 | reaction strip: `h` / `l` move, `Enter` sets, `j` / `k` go to the menu         |
 |                     | `Enter` on the arrow opens the full panel: `hjkl` move, `Enter` sets,          |
 |                     | `/` or `i` search, `Esc` in the search returns to the panel, else closes       |
+|                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `[` / `]` previous / next set       |
 | `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
 | `gx`                | letters at the visible links, mentions and hashtags; type one to open it       |
 | `yy`                | copy the text                                                                  |
