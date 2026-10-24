@@ -118,6 +118,7 @@ public:
 	[[nodiscard]] rpl::producer<QString> statusValue() const;
 
 	void setMessageSelection(VimMessageSelection selection);
+	[[nodiscard]] bool enterSelection();
 	void finishSelection();
 
 private:
@@ -309,6 +310,22 @@ void Handler::startSelection() {
 		_selecting = true;
 		updateCursorWidth();
 	}
+}
+
+bool Handler::enterSelection() {
+	if (!_messages.command || !_field->isVisible()) {
+		return false;
+	} else if (_selecting) {
+		return true;
+	}
+	_field->setFocus();
+	if (_commandLine || _insert) {
+		handleInput(u"<Esc>"_q);
+	}
+	_selectionPrefix = QChar();
+	_selecting = true;
+	updateCursorWidth();
+	return true;
 }
 
 void Handler::finishSelection() {
@@ -766,6 +783,16 @@ void FinishVimMessageSelection(not_null<Ui::InputField*> field) {
 			Qt::FindDirectChildrenOnly)) {
 		static_cast<Handler*>(handler)->finishSelection();
 	}
+}
+
+bool EnterVimMessageSelection(not_null<Ui::InputField*> field) {
+	const auto editor = field->rawTextEdit();
+	if (const auto handler = editor->findChild<FakeVimHandler*>(
+			QString(),
+			Qt::FindDirectChildrenOnly)) {
+		return static_cast<Handler*>(handler)->enterSelection();
+	}
+	return false;
 }
 
 } // namespace ChatHelpers
