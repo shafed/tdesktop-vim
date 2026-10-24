@@ -1317,7 +1317,7 @@ bool MainWidget::vimFocusChats() {
 	if (!_dialogs || _dialogs->isHidden()) {
 		return false;
 	}
-	_dialogs->setInnerFocus(true);
+	_dialogs->vimFocus();
 	return true;
 }
 

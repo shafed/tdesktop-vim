@@ -644,6 +644,19 @@ Widget::Widget(
 		return base::EventFilterResult::Cancel;
 	});
 
+	base::install_event_filter(this, [=](not_null<QEvent*> e) {
+		const auto key = static_cast<QKeyEvent*>(e.get());
+		const auto mods = (e->type() == QEvent::ShortcutOverride)
+			? (key->modifiers() & ~Qt::KeypadModifier)
+			: Qt::KeyboardModifiers();
+		if (mods != Qt::ControlModifier
+			|| (key->key() != Qt::Key_L && key->key() != 0x0414)) {
+			return base::EventFilterResult::Continue;
+		}
+		e->accept();
+		return base::EventFilterResult::Cancel;
+	});
+
 	_search->setMimeDataHook([=](
 			not_null<const QMimeData*> data,
 			Ui::InputField::MimeAction action) {
@@ -2674,6 +2687,11 @@ void Widget::checkUpdateStatus() {
 		_updateTelegram.destroy();
 	}
 	updateControlsGeometry();
+}
+
+void Widget::vimFocus() {
+	setInnerFocus(true);
+	_inner->vimSelectEntry(controller()->activeChatEntryCurrent());
 }
 
 void Widget::setInnerFocus(bool unfocusSearch) {

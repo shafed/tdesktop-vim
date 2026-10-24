@@ -5528,6 +5528,26 @@ void InnerWidget::scrollToEntry(const RowDescriptor &entry) {
 	}
 }
 
+void InnerWidget::vimSelectEntry(const RowDescriptor &entry) {
+	if (_state != WidgetState::Default) {
+		return;
+	}
+	auto row = _shownList->getRow(entry.key);
+	if (!row) {
+		if (const auto history = entry.key.owningHistory()) {
+			row = _shownList->getRow(Key(history));
+		}
+	}
+	if (!row) {
+		return;
+	}
+	clearMouseSelection();
+	_selected = row;
+	_collapsedSelected = -1;
+	scrollToItem(dialogsOffset() + row->top(), row->height());
+	update();
+}
+
 void InnerWidget::selectSkipPage(int32 pixels, int32 direction) {
 	clearMouseSelection();
 	int toSkip = pixels / _st->height;
