@@ -52,7 +52,8 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `dd`                | delete (with confirmation)                                                     |
 | `f`                 | forward                                                                        |
 | `p`                 | pin / unpin (with confirmation)                                                |
-| `v`                 | add to / remove from the multi-selection; `f`, `dd`, `yy` then act on it       |
+| `v`                 | visual: `j` / `k`, pages, `gg` / `G` select every message up to the cursor;    |
+|                     | `v` again keeps the selection, `Esc` drops it; `f`, `dd`, `yy` act on it       |
 | `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x             |
 | `=`                 | reset the playback speed to 1x                                                 |
 | `Ctrl+H`            | go to the chat list, the chat stays open                                       |

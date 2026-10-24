@@ -141,12 +141,28 @@ Result VimSelection::command(Command command) {
 	case Command::SpeedUp: changeSpeed(1); break;
 	case Command::SpeedDown: changeSpeed(-1); break;
 	case Command::SpeedReset: changeSpeed(0); break;
-	default: return _delegate->vimAct(command, view);
+	case Command::Select:
+		if (_visualAnchor) {
+			stopVisual(false);
+		} else {
+			startVisual(view);
+		}
+		break;
+	case Command::Cancel:
+		if (!_visualAnchor) {
+			return Result::Leave;
+		}
+		stopVisual(true);
+		break;
+	default:
+		stopVisual(false);
+		return _delegate->vimAct(command, view);
 	}
 	return Result::Stay;
 }
 
 void VimSelection::finish() {
+	stopVisual(false);
 	_top = -1;
 	_pendingEdge = Edge::None;
 	if (const auto view = _delegate->vimViewFor(base::take(_item))) {
@@ -177,6 +193,12 @@ void VimSelection::itemRemoved(not_null<const HistoryItem*> item) {
 	if (_item == item) {
 		_item = nullptr;
 	}
+	if (_visualAnchor == item) {
+		stopVisual(false);
+	}
+	_visualItems.erase(
+		ranges::remove(_visualItems, item.get()),
+		end(_visualItems));
 }
 
 bool VimSelection::showHints() {
@@ -233,6 +255,9 @@ void VimSelection::mark(not_null<Element*> view) {
 	_item = view->data();
 	_top = _delegate->vimTop(view);
 	_delegate->vimRepaint(view);
+	if (_visualAnchor) {
+		updateVisual();
+	}
 }
 
 void VimSelection::scrollTo(not_null<Element*> view) {
@@ -370,6 +395,54 @@ void VimSelection::showMenu(not_null<Element*> view, bool reactions) {
 	if (const auto menu = _delegate->vimShowMenu(position)) {
 		Reactions::SetupMenuKeyboard(menu, reactions);
 	}
+}
+
+void VimSelection::startVisual(not_null<Element*> view) {
+	_visualAnchor = view->data();
+	_visualItems.clear();
+	updateVisual();
+}
+
+void VimSelection::updateVisual() {
+	const auto list = elements();
+	const auto anchor = ranges::find(list, _delegate->vimViewFor(_visualAnchor));
+	const auto current = ranges::find(list, _delegate->vimViewFor(_item));
+	if (anchor == end(list) || current == end(list)) {
+		stopVisual(false);
+		return;
+	}
+	const auto [from, till] = std::minmax(anchor, current);
+	auto wanted = std::vector<HistoryItem*>();
+	for (auto i = from; i != till + 1; ++i) {
+		wanted.push_back((*i)->data());
+	}
+	for (const auto item : _visualItems) {
+		if (!ranges::contains(wanted, item)) {
+			if (const auto view = _delegate->vimViewFor(item)) {
+				_delegate->vimSetSelected(view, false);
+			}
+		}
+	}
+	for (const auto item : wanted) {
+		if (!ranges::contains(_visualItems, item)) {
+			if (const auto view = _delegate->vimViewFor(item)) {
+				_delegate->vimSetSelected(view, true);
+			}
+		}
+	}
+	_visualItems = std::move(wanted);
+}
+
+void VimSelection::stopVisual(bool clear) {
+	if (clear) {
+		for (const auto item : _visualItems) {
+			if (const auto view = _delegate->vimViewFor(item)) {
+				_delegate->vimSetSelected(view, false);
+			}
+		}
+	}
+	_visualAnchor = nullptr;
+	_visualItems.clear();
 }
 
 void VimSelection::changeSpeed(int steps) {

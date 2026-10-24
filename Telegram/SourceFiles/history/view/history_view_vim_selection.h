@@ -39,6 +39,7 @@ public:
 	virtual void vimActivate(const ClickHandlerPtr &link, FullMsgId id) = 0;
 	virtual Ui::PopupMenu *vimShowMenu(QPoint position) = 0;
 	virtual void vimToast(const QString &text) = 0;
+	virtual void vimSetSelected(not_null<Element*> view, bool selected) = 0;
 	[[nodiscard]] virtual not_null<QWidget*> vimWidget() = 0;
 
 	// Runs the commands that act on the message itself: reply, copy, etc.
@@ -87,11 +88,16 @@ private:
 	void open(not_null<Element*> view);
 	void showMenu(not_null<Element*> view, bool reactions);
 	void changeSpeed(int steps);
+	void startVisual(not_null<Element*> view);
+	void updateVisual();
+	void stopVisual(bool clear);
 
 	const not_null<VimSelectionDelegate*> _delegate;
 	HistoryItem *_item = nullptr;
 	int _top = -1;
 	Edge _pendingEdge = Edge::None;
+	HistoryItem *_visualAnchor = nullptr;
+	std::vector<HistoryItem*> _visualItems;
 	std::unique_ptr<VimLinkHints> _hints;
 
 };

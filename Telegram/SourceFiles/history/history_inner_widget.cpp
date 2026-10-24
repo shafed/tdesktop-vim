@@ -6385,7 +6385,6 @@ ChatHelpers::VimMessageResult HistoryInner::vimAct(
 	case Command::Edit: return vimEdit(view) ? Result::Insert : Result::Stay;
 	case Command::Forward: vimForward(view->data()); break;
 	case Command::Pin: vimPin(view->data()); break;
-	case Command::Select: vimToggleSelected(view->data()); break;
 	default: break;
 	}
 	return Result::Stay;
@@ -6461,12 +6460,16 @@ void HistoryInner::vimPin(not_null<HistoryItem*> item) {
 	}
 }
 
-void HistoryInner::vimToggleSelected(not_null<HistoryItem*> item) {
-	const auto selecting = !isSelectedAsGroup(&_selected, item);
-	if (selecting && (!item->canBeSelected() || hasSelectRestriction())) {
+void HistoryInner::vimSetSelected(not_null<Element*> view, bool selected) {
+	const auto item = view->data();
+	if (selected == isSelectedAsGroup(&_selected, item)
+		|| (selected && (!item->canBeSelected() || hasSelectRestriction()))) {
 		return;
 	}
-	changeSelectionAsGroup(&_selected, item, SelectAction::Invert);
+	changeSelectionAsGroup(
+		&_selected,
+		item,
+		selected ? SelectAction::Select : SelectAction::Deselect);
 	clearTextSelection();
 	repaintItem(item);
 	_widget->updateTopBarSelection();

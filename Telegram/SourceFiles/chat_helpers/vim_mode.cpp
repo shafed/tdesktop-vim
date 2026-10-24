@@ -428,6 +428,7 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 		return std::nullopt;
 	}
 	switch (e->key()) {
+	case Qt::Key_Escape: return Command::Cancel;
 	case Qt::Key_Up: return Command::Up;
 	case Qt::Key_Down: return Command::Down;
 	case Qt::Key_Return:

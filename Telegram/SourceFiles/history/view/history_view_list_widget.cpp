@@ -4071,7 +4071,6 @@ ChatHelpers::VimMessageResult ListWidget::vimAct(
 	case Command::Edit: return vimEdit(view) ? Result::Insert : Result::Stay;
 	case Command::Forward: vimForward(view->data()); break;
 	case Command::Pin: vimPin(view->data()); break;
-	case Command::Select: vimToggleSelected(view); break;
 	default: break;
 	}
 	return Result::Stay;
@@ -4156,14 +4155,17 @@ void ListWidget::vimPin(not_null<HistoryItem*> item) {
 	}
 }
 
-void ListWidget::vimToggleSelected(not_null<Element*> view) {
+void ListWidget::vimSetSelected(not_null<Element*> view, bool selected) {
 	const auto item = view->data();
-	const auto selecting = !isSelectedAsGroup(_selected, item);
-	if (selecting && (!_selectEnabled || hasSelectRestriction())) {
+	if (selected == isSelectedAsGroup(_selected, item)
+		|| (selected && (!_selectEnabled || hasSelectRestriction()))) {
 		return;
 	}
 	const auto sizeBefore = _selected.size();
-	changeSelectionAsGroup(_selected, item, SelectAction::Invert);
+	changeSelectionAsGroup(
+		_selected,
+		item,
+		selected ? SelectAction::Select : SelectAction::Deselect);
 	if (_selected.size() != sizeBefore) {
 		clearTextSelection();
 		repaintItem(view);

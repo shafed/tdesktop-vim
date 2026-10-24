@@ -358,6 +358,7 @@ private:
 	void vimActivate(const ClickHandlerPtr &link, FullMsgId id) override;
 	Ui::PopupMenu *vimShowMenu(QPoint position) override;
 	void vimToast(const QString &text) override;
+	void vimSetSelected(not_null<Element*> view, bool selected) override;
 	not_null<QWidget*> vimWidget() override;
 	ChatHelpers::VimMessageResult vimAct(
 		ChatHelpers::VimMessageCommand command,
@@ -367,7 +368,6 @@ private:
 	bool vimEdit(not_null<Element*> view);
 	void vimForward(not_null<HistoryItem*> item);
 	void vimPin(not_null<HistoryItem*> item);
-	void vimToggleSelected(not_null<HistoryItem*> item);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);
 	void announceAccessibilityFocus(int index);
 	void checkAnnounceFirstMessages();

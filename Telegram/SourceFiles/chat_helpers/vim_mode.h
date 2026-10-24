@@ -40,6 +40,7 @@ enum class VimMessageCommand {
 	SpeedDown,
 	SpeedReset,
 	CopyImage,
+	Cancel,
 };
 
 enum class VimMessageResult {
