@@ -4229,7 +4229,7 @@ void ListWidget::vimOpen(not_null<Element*> view) {
 		return;
 	}
 	const auto elements = vimElements();
-	const auto i = ranges::find(elements, view);
+	const auto i = ranges::find(elements, view.get());
 	if (i == end(elements)) {
 		return;
 	}
@@ -7150,7 +7150,7 @@ DocumentData *VimPlayableDocument(not_null<HistoryItem*> item) {
 }
 
 float64 VimChangePlaybackSpeed(int steps) {
-	const auto player = Media::Player::instance();
+	const auto player = ::Media::Player::instance();
 	const auto song = (player->getActiveType() == AudioMsgId::Type::Song);
 	auto &settings = Core::App().settings();
 	const auto current = song
@@ -7160,8 +7160,8 @@ float64 VimChangePlaybackSpeed(int steps) {
 		? std::clamp(
 			(base::SafeRound(current / kVimSpeedStep) + steps)
 				* kVimSpeedStep,
-			Media::kSpeedMin,
-			Media::kSpeedMax)
+			::Media::kSpeedMin,
+			::Media::kSpeedMax)
 		: 1.;
 	if (song) {
 		settings.setAudioPlaybackSpeed(speed);
