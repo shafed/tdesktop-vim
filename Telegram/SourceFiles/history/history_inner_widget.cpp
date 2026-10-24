@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/media/history_view_save_document_action.h"
 #include "history/view/media/history_view_sticker.h"
 #include "history/view/media/history_view_web_page.h"
+#include "history/view/history_view_vim_hints.h"
 #include "history/view/reactions/history_view_reactions.h"
 #include "history/view/reactions/history_view_reactions_button.h"
 #include "history/view/reactions/history_view_reactions_selector.h"
@@ -6303,6 +6304,7 @@ ChatHelpers::VimMessageResult HistoryInner::vimMessageCommand(
 		_widget->replyToMessage(view->data());
 		return Result::Insert;
 	case Command::Open: vimOpen(view); break;
+	case Command::CopyImage: vimCopyImage(view); break;
 	case Command::React: toggleFavoriteReaction(view); break;
 	case Command::Reactions: vimShowContextMenu(view, true); break;
 	case Command::Menu: vimShowContextMenu(view, false); break;
@@ -6386,6 +6388,7 @@ void HistoryInner::vimCopy(not_null<Element*> view) {
 		}
 		copyContextText(item->fullId());
 	} else {
+		vimCopyImage(view);
 		return;
 	}
 	_controller->showToast(tr::lng_text_copied(tr::now));
@@ -6576,6 +6579,60 @@ void HistoryInner::vimOpen(not_null<Element*> view) {
 			false);
 		vimSelect(target);
 		vimScrollToCenter(target);
+	}
+}
+
+bool HistoryInner::vimShowHints() {
+	auto hints = std::vector<HistoryView::VimHint>();
+	for (const auto view : vimElements()) {
+		const auto top = itemTop(view);
+		if (top < _visibleAreaBottom
+			&& top + view->height() > _visibleAreaTop) {
+			HistoryView::VimCollectHints(
+				hints,
+				view,
+				QPoint(SelectionViewOffset(this, view), top),
+				_visibleAreaTop,
+				_visibleAreaBottom);
+		}
+	}
+	_vimHints = hints.empty()
+		? nullptr
+		: std::make_unique<HistoryView::VimLinkHints>(
+			this,
+			QRect(
+				0,
+				_visibleAreaTop,
+				width(),
+				_visibleAreaBottom - _visibleAreaTop),
+			std::move(hints));
+	return (_vimHints != nullptr);
+}
+
+bool HistoryInner::vimHintKey(QChar key) {
+	if (!_vimHints) {
+		return false;
+	}
+	const auto chosen = key.isNull()
+		? std::nullopt
+		: _vimHints->key(key);
+	if (key.isNull() || _vimHints->finished()) {
+		_vimHints = nullptr;
+	}
+	const auto active = (_vimHints != nullptr);
+	if (chosen) {
+		ActivateClickHandler(
+			window(),
+			chosen->link,
+			prepareClickContext(Qt::LeftButton, chosen->itemId));
+	}
+	return active;
+}
+
+void HistoryInner::vimCopyImage(not_null<Element*> view) {
+	const auto [photo, item] = HistoryView::VimMessagePhoto(view->data());
+	if (photo) {
+		copyContextImage(photo, item->fullId());
 	}
 }
 

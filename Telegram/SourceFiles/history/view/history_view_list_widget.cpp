@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_emoji_interactions.h"
 #include "chat_helpers/emoji_interactions.h"
 #include "history/view/history_view_message.h"
+#include "history/view/history_view_vim_hints.h"
 #include "history/view/history_view_service_message.h"
 #include "history/view/history_view_cursor_state.h"
 #include "history/view/history_view_translate_tracker.h"
@@ -97,6 +98,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_media_types.h"
 #include "data/data_document.h"
 #include "data/data_photo.h"
+#include "data/data_photo_media.h"
+#include "data/data_web_page.h"
 #include "data/data_peer.h"
 #include "data/data_user.h"
 #include "data/data_chat.h"
@@ -120,6 +123,13 @@ constexpr auto kPreloadedScreensCountFull
 constexpr auto kClearUserpicsAfter = 50;
 constexpr auto kVimSpeedStep = 0.25;
 constexpr auto kScrollDateHideOnDayCrossingTimeout = crl::time(3000);
+
+[[nodiscard]] HistoryItemsList VimGroupItems(not_null<HistoryItem*> item) {
+	if (const auto group = item->history()->owner().groups().find(item)) {
+		return group->items;
+	}
+	return { item };
+}
 
 [[nodiscard]] std::unique_ptr<TranslateTracker> MaybeTranslateTracker(
 		History *history) {
@@ -3998,6 +4008,7 @@ ChatHelpers::VimMessageResult ListWidget::vimMessageCommand(
 		replyToMessageRequestNotify({ view->data()->fullId() });
 		return Result::Insert;
 	case Command::Open: vimOpen(view); break;
+	case Command::CopyImage: vimCopyImage(view); break;
 	case Command::React: toggleFavoriteReaction(view); break;
 	case Command::Reactions: vimShowContextMenu(view, true); break;
 	case Command::Menu: vimShowContextMenu(view, false); break;
@@ -4085,6 +4096,7 @@ void ListWidget::vimCopy(not_null<Element*> view) {
 				&session());
 		}
 	} else {
+		vimCopyImage(view);
 		return;
 	}
 	controller()->showToast(tr::lng_text_copied(tr::now));
@@ -4261,6 +4273,58 @@ void ListWidget::vimOpen(not_null<Element*> view) {
 			false);
 		vimSelect(target);
 		vimScrollToCenter(target);
+	}
+}
+
+bool ListWidget::vimShowHints() {
+	auto hints = std::vector<VimHint>();
+	for (const auto view : vimElements()) {
+		const auto top = itemTop(view);
+		if (top < _visibleBottom && top + view->height() > _visibleTop) {
+			VimCollectHints(
+				hints,
+				view,
+				QPoint(SelectionViewOffset(this, view), top),
+				_visibleTop,
+				_visibleBottom);
+		}
+	}
+	_vimHints = hints.empty()
+		? nullptr
+		: std::make_unique<VimLinkHints>(
+			this,
+			QRect(0, _visibleTop, width(), _visibleBottom - _visibleTop),
+			std::move(hints));
+	return (_vimHints != nullptr);
+}
+
+bool ListWidget::vimHintKey(QChar key) {
+	if (!_vimHints) {
+		return false;
+	}
+	const auto chosen = key.isNull()
+		? std::nullopt
+		: _vimHints->key(key);
+	if (key.isNull() || _vimHints->finished()) {
+		_vimHints = nullptr;
+	}
+	const auto active = (_vimHints != nullptr);
+	if (chosen) {
+		ActivateClickHandler(window(), chosen->link, {
+			Qt::LeftButton,
+			QVariant::fromValue(prepareClickHandlerContext(chosen->itemId))
+		});
+	}
+	return active;
+}
+
+void ListWidget::vimCopyImage(not_null<Element*> view) {
+	const auto [photo, item] = VimMessagePhoto(view->data());
+	const auto media = photo ? photo->activeMediaView() : nullptr;
+	if (!photo || photo->isNull() || !media || !media->loaded()) {
+		return;
+	} else if (!showCopyMediaRestriction(item)) {
+		media->setToClipboard();
 	}
 }
 
@@ -7156,6 +7220,23 @@ DocumentData *VimPlayableDocument(not_null<HistoryItem*> item) {
 			|| document->isVideoFile()))
 		? document
 		: nullptr;
+}
+
+std::pair<PhotoData*, HistoryItem*> VimMessagePhoto(
+		not_null<HistoryItem*> item) {
+	for (const auto &part : VimGroupItems(item)) {
+		const auto media = part->media();
+		const auto page = media ? media->webpage() : nullptr;
+		const auto photo = (media && media->photo())
+			? media->photo()
+			: page
+			? page->photo
+			: nullptr;
+		if (photo) {
+			return { photo, part };
+		}
+	}
+	return {};
 }
 
 float64 VimChangePlaybackSpeed(int steps) {

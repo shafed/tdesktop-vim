@@ -35,6 +35,7 @@ struct Group;
 } // namespace Data
 
 namespace HistoryView {
+class VimLinkHints;
 class ElementDelegate;
 class EmojiInteractions;
 struct TextState;
@@ -302,6 +303,8 @@ public:
 	bool vimSelectLast();
 	ChatHelpers::VimMessageResult vimMessageCommand(
 		ChatHelpers::VimMessageCommand command);
+	bool vimShowHints();
+	bool vimHintKey(QChar key);
 	void vimFinishSelection();
 
 	[[nodiscard]] static auto DelegateMixin()
@@ -341,6 +344,7 @@ private:
 	void vimScrollToCenter(not_null<Element*> view);
 	void vimScrollPage(not_null<Element*> view, float64 pages);
 	void vimOpen(not_null<Element*> view);
+	void vimCopyImage(not_null<Element*> view);
 	void vimChangeSpeed(int steps);
 	void vimShowContextMenu(not_null<Element*> view, bool reactions);
 	bool vimReselect();
@@ -613,6 +617,7 @@ private:
 	HistoryItem *_vimSelectedItem = nullptr;
 	int _vimSelectedTop = -1;
 	VimEdge _vimPendingEdge = VimEdge::None;
+	std::unique_ptr<HistoryView::VimLinkHints> _vimHints;
 	bool _announceFirstMessages = false;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,

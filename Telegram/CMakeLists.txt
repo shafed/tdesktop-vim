@@ -1157,6 +1157,8 @@ PRIVATE
     history/view/history_view_keyboard_text_selection.h
     history/view/history_view_list_widget.cpp
     history/view/history_view_list_widget.h
+    history/view/history_view_vim_hints.cpp
+    history/view/history_view_vim_hints.h
     history/view/history_view_message.cpp
     history/view/history_view_message.h
     history/view/history_view_object.h

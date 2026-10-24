@@ -81,6 +81,7 @@ struct SectionShow;
 } // namespace Window
 
 namespace HistoryView {
+class VimLinkHints;
 
 class AboutView;
 struct TextState;
@@ -491,6 +492,8 @@ public:
 	bool vimSelectLast();
 	ChatHelpers::VimMessageResult vimMessageCommand(
 		ChatHelpers::VimMessageCommand command);
+	bool vimShowHints();
+	bool vimHintKey(QChar key);
 	void vimFinishSelection();
 
 
@@ -649,6 +652,7 @@ private:
 	void vimScrollToCenter(not_null<Element*> view);
 	void vimScrollPage(not_null<Element*> view, float64 pages);
 	void vimOpen(not_null<Element*> view);
+	void vimCopyImage(not_null<Element*> view);
 	void vimChangeSpeed(int steps);
 	void vimShowContextMenu(not_null<Element*> view, bool reactions);
 	bool vimReselect();
@@ -1092,6 +1096,7 @@ private:
 	HistoryItem *_vimSelectedItem = nullptr;
 	int _vimSelectedTop = -1;
 	VimEdge _vimPendingEdge = VimEdge::None;
+	std::unique_ptr<VimLinkHints> _vimHints;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,
 		quintptr> _accessibilityIdentities;
@@ -1164,6 +1169,8 @@ void ConfirmSendNowSelectedItems(not_null<ListWidget*> widget);
 [[nodiscard]] CopyRestrictionType SelectRestrictionTypeFor(
 	not_null<PeerData*> peer);
 [[nodiscard]] DocumentData *VimPlayableDocument(not_null<HistoryItem*> item);
+[[nodiscard]] std::pair<PhotoData*, HistoryItem*> VimMessagePhoto(
+	not_null<HistoryItem*> item);
 float64 VimChangePlaybackSpeed(int steps);
 
 } // namespace HistoryView

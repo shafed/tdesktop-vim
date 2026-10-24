@@ -127,6 +127,8 @@ private:
 	[[nodiscard]] std::optional<VimMessageCommand> selectionCommand(
 		not_null<QKeyEvent*> e) const;
 	void runSelection(VimMessageCommand command);
+	void startHints();
+	[[nodiscard]] bool hintKey(not_null<QKeyEvent*> e);
 	[[nodiscard]] bool routeToVim(not_null<QKeyEvent*> e);
 	[[nodiscard]] float64 pageStep(not_null<QKeyEvent*> e) const;
 	void scrollHistory(float64 pages);
@@ -144,6 +146,8 @@ private:
 	VimMessageSelection _messages;
 	QChar _selectionPrefix;
 	bool _selecting = false;
+	bool _hinting = false;
+	bool _normalG = false;
 	bool _insert = false;
 	bool _commandLine = false;
 	bool _awaitingChar = false;
@@ -207,7 +211,9 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 	}
 	if (type == QEvent::KeyPress || type == QEvent::ShortcutOverride) {
 		const auto key = static_cast<QKeyEvent*>(e);
-		if (_selecting) {
+		if (_hinting) {
+			return hintKey(key);
+		} else if (_selecting) {
 			return selectionKey(key);
 		}
 		if (const auto pages = pageStep(key); pages != 0.) {
@@ -223,6 +229,18 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 			&& LatinChar(key) == u'/') {
 			Shortcuts::Launch(Shortcuts::Command::Search);
 			return true;
+		}
+		if (type == QEvent::KeyPress && !_insert && !_commandLine) {
+			const auto plain = !(key->modifiers()
+				& ~(Qt::ShiftModifier | Qt::KeypadModifier));
+			const auto latin = plain ? LatinChar(key) : QChar();
+			const auto wasG = std::exchange(_normalG, false);
+			if (wasG && latin == u'x' && _messages.showHints) {
+				handleInput(u"<Esc>"_q);
+				startHints();
+				return true;
+			}
+			_normalG = !wasG && !_awaitingChar && (latin == u'g');
 		}
 		if (!routeToVim(key)) {
 			if (type == QEvent::KeyPress && IsEnter(key->key())) {
@@ -269,6 +287,7 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 
 void Handler::setMessageSelection(VimMessageSelection selection) {
 	finishSelection();
+	_hinting = false;
 	_messages = std::move(selection);
 }
 
@@ -320,6 +339,12 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 				: (prefix == 'd')
 				? Command::Delete
 				: Command::Copy;
+		} else if (plain && prefix == 'g' && latin[0] == 'x') {
+			startHints();
+			e->accept();
+			return true;
+		} else if (plain && prefix == 'y' && latin[0] == 'i') {
+			command = Command::CopyImage;
 		} else if (plain && u"gdy"_q.contains(latin[0])) {
 			_selectionPrefix = latin[0];
 			e->accept();
@@ -400,6 +425,26 @@ void Handler::runSelection(VimMessageCommand command) {
 		handleInput(u"<Esc>A"_q);
 		break;
 	}
+}
+
+void Handler::startHints() {
+	_hinting = _messages.showHints && _messages.showHints();
+}
+
+bool Handler::hintKey(not_null<QKeyEvent*> e) {
+	e->accept();
+	if (e->type() != QEvent::KeyPress) {
+		return true;
+	}
+	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+	const auto latin = LatinChar(e);
+	if (e->key() == Qt::Key_Escape || (mods & ~Qt::ShiftModifier)) {
+		_messages.hintKey(QChar());
+		_hinting = false;
+	} else if (!latin.isNull()) {
+		_hinting = _messages.hintKey(latin.toLower());
+	}
+	return true;
 }
 
 bool Handler::routeToVim(not_null<QKeyEvent*> e) {
