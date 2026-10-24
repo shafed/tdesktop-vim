@@ -35,6 +35,8 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 |                     | without media: play the nearest voice / audio / video below, else above        |
 | `-`                 | toggle the favourite reaction                                                  |
 | `+`                 | reaction strip: `h` / `l` move, `Enter` sets, `j` / `k` go to the menu         |
+|                     | `Enter` on the arrow opens the full panel: `hjkl` move, `Enter` sets,          |
+|                     | `/` or `i` search, `Esc` in the search returns to the panel, else closes       |
 | `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
 | `yy`                | copy the text                                                                  |
 | `dd`                | delete (with confirmation)                                                     |

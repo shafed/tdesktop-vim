@@ -648,6 +648,7 @@ private:
 	void vimScrollTo(not_null<Element*> view);
 	void vimScrollPage(not_null<Element*> view, float64 pages);
 	void vimOpen(not_null<Element*> view);
+	void vimChangeSpeed(int steps);
 	void vimShowContextMenu(not_null<Element*> view, bool reactions);
 	bool vimReselect();
 	[[nodiscard]] bool vimEdgeLoaded(bool top) const;
@@ -1162,5 +1163,6 @@ void ConfirmSendNowSelectedItems(not_null<ListWidget*> widget);
 [[nodiscard]] CopyRestrictionType SelectRestrictionTypeFor(
 	not_null<PeerData*> peer);
 [[nodiscard]] DocumentData *VimPlayableDocument(not_null<HistoryItem*> item);
+float64 VimChangePlaybackSpeed(int steps);
 
 } // namespace HistoryView

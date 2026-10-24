@@ -62,6 +62,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "main/main_session.h"
 #include "media/player/media_player_instance.h"
+#include "media/media_common.h"
 #include "dialogs/ui/dialogs_video_userpic.h"
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
@@ -117,6 +118,7 @@ constexpr auto kPreloadIfLessThanScreens = 2;
 constexpr auto kPreloadedScreensCountFull
 	= kPreloadedScreensCount + 1 + kPreloadedScreensCount;
 constexpr auto kClearUserpicsAfter = 50;
+constexpr auto kVimSpeedStep = 0.25;
 constexpr auto kScrollDateHideOnDayCrossingTimeout = crl::time(3000);
 
 [[nodiscard]] std::unique_ptr<TranslateTracker> MaybeTranslateTracker(
@@ -4005,6 +4007,9 @@ ChatHelpers::VimMessageResult ListWidget::vimMessageCommand(
 	case Command::Forward: vimForward(view->data()); break;
 	case Command::Pin: vimPin(view->data()); break;
 	case Command::Select: vimToggleSelected(view); break;
+	case Command::SpeedUp: vimChangeSpeed(1); break;
+	case Command::SpeedDown: vimChangeSpeed(-1); break;
+	case Command::SpeedReset: vimChangeSpeed(0); break;
 	}
 	return Result::Stay;
 }
@@ -4248,6 +4253,11 @@ void ListWidget::vimOpen(not_null<Element*> view) {
 			targetItem->fullId(),
 			false);
 	}
+}
+
+void ListWidget::vimChangeSpeed(int steps) {
+	const auto speed = VimChangePlaybackSpeed(steps);
+	controller()->showToast(u"%1x"_q.arg(speed));
 }
 
 void ListWidget::vimShowContextMenu(
@@ -7137,6 +7147,30 @@ DocumentData *VimPlayableDocument(not_null<HistoryItem*> item) {
 			|| document->isVideoFile()))
 		? document
 		: nullptr;
+}
+
+float64 VimChangePlaybackSpeed(int steps) {
+	const auto player = Media::Player::instance();
+	const auto song = (player->getActiveType() == AudioMsgId::Type::Song);
+	auto &settings = Core::App().settings();
+	const auto current = song
+		? settings.audioPlaybackSpeed()
+		: settings.voicePlaybackSpeed();
+	const auto speed = steps
+		? std::clamp(
+			(base::SafeRound(current / kVimSpeedStep) + steps)
+				* kVimSpeedStep,
+			Media::kSpeedMin,
+			Media::kSpeedMax)
+		: 1.;
+	if (song) {
+		settings.setAudioPlaybackSpeed(speed);
+	} else {
+		settings.setVoicePlaybackSpeed(speed);
+	}
+	Core::App().saveSettingsDelayed();
+	player->updatePlaybackSpeed();
+	return speed;
 }
 
 CopyRestrictionType SelectRestrictionTypeFor(

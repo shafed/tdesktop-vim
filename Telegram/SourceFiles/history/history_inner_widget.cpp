@@ -107,8 +107,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_stickers_creator.h"
 #include "api/api_toggling_media.h"
 #include "media/player/media_player_instance.h"
-#include "media/media_common.h"
-#include "core/core_settings.h"
 #include "api/api_who_reacted.h"
 #include "api/api_views.h"
 #include "ui/accessible/ui_accessible_item.h"
@@ -147,7 +145,6 @@ constexpr auto kScrollDateHideTimeout = 1000;
 constexpr auto kScrollDateHideOnDayCrossingTimeout = crl::time(3000);
 constexpr auto kUnloadHeavyPartsPages = 2;
 constexpr auto kClearUserpicsAfter = 50;
-constexpr auto kVimSpeedStep = 0.25;
 
 // Helper binary search for an item in a list that is not completely
 // above the given top of the visible area or below the given bottom of the visible area
@@ -6569,26 +6566,7 @@ void HistoryInner::vimOpen(not_null<Element*> view) {
 }
 
 void HistoryInner::vimChangeSpeed(int steps) {
-	const auto player = Media::Player::instance();
-	const auto song = (player->getActiveType() == AudioMsgId::Type::Song);
-	auto &settings = Core::App().settings();
-	const auto current = song
-		? settings.audioPlaybackSpeed()
-		: settings.voicePlaybackSpeed();
-	const auto speed = steps
-		? std::clamp(
-			(base::SafeRound(current / kVimSpeedStep) + steps)
-				* kVimSpeedStep,
-			Media::kSpeedMin,
-			Media::kSpeedMax)
-		: 1.;
-	if (song) {
-		settings.setAudioPlaybackSpeed(speed);
-	} else {
-		settings.setVoicePlaybackSpeed(speed);
-	}
-	Core::App().saveSettingsDelayed();
-	player->updatePlaybackSpeed();
+	const auto speed = HistoryView::VimChangePlaybackSpeed(steps);
 	_controller->showToast(u"%1x"_q.arg(speed));
 }
 
