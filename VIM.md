@@ -39,6 +39,8 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `f`                 | forward                                                                        |
 | `p`                 | pin / unpin (with confirmation)                                                |
 | `v`                 | add to / remove from the multi-selection; `f`, `dd`, `yy` then act on it       |
+| `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x             |
+| `=`                 | reset the playback speed to 1x                                                 |
 | `Esc`               | back to the field in Normal                                                    |
 | `i`                 | back to the field in Insert                                                    |
 
