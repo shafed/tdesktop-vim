@@ -413,6 +413,8 @@ private:
 	void selectEmoji(EmojiChosen data);
 	void selectCustom(FileChosen data);
 	void activateEmoji(OverEmoji over);
+	[[nodiscard]] const OverEmoji *keyboardOver() const;
+	void keyboardSelect(OverEmoji over);
 	void ensureVisible(OverEmoji over);
 	void paint(Painter &p, ExpandingContext context, QRect clip);
 	void drawCollapsedBadge(QPainter &p, QPoint position, int count);
@@ -608,6 +610,7 @@ private:
 	OverState _pickerSelected;
 	QPoint _lastMousePos;
 	std::optional<QPoint> _keyboardCursor;
+	std::optional<OverEmoji> _keyboardSelected;
 
 	base::Timer _searchRequestTimer;
 	object_ptr<EmojiColorPicker> _picker;
