@@ -32,7 +32,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_emoji_interactions.h"
 #include "chat_helpers/emoji_interactions.h"
 #include "history/view/history_view_message.h"
-#include "history/view/history_view_vim_hints.h"
 #include "history/view/history_view_service_message.h"
 #include "history/view/history_view_cursor_state.h"
 #include "history/view/history_view_translate_tracker.h"
@@ -121,15 +120,7 @@ constexpr auto kPreloadIfLessThanScreens = 2;
 constexpr auto kPreloadedScreensCountFull
 	= kPreloadedScreensCount + 1 + kPreloadedScreensCount;
 constexpr auto kClearUserpicsAfter = 50;
-constexpr auto kVimSpeedStep = 0.25;
 constexpr auto kScrollDateHideOnDayCrossingTimeout = crl::time(3000);
-
-[[nodiscard]] HistoryItemsList VimGroupItems(not_null<HistoryItem*> item) {
-	if (const auto group = item->history()->owner().groups().find(item)) {
-		return group->items;
-	}
-	return { item };
-}
 
 [[nodiscard]] std::unique_ptr<TranslateTracker> MaybeTranslateTracker(
 		History *history) {
@@ -1506,8 +1497,8 @@ void ListWidget::visibleTopBottomUpdated(
 	const auto scrolledUp = (visibleTop < _visibleTop);
 	_visibleTop = visibleTop;
 	_visibleBottom = visibleBottom;
-	if (_vimPendingEdge != VimEdge::None) {
-		crl::on_main(this, [=] { vimApplyPendingEdge(); });
+	if (_vim.pendingEdge()) {
+		crl::on_main(this, [=] { _vim.applyPendingEdge(); });
 	}
 	markReadMetricsStale();
 	registerReadMetricsActivity();
@@ -3964,96 +3955,56 @@ void ListWidget::toggleFavoriteReaction(not_null<Element*> view) const {
 }
 
 bool ListWidget::vimSelectLast() {
-	const auto elements = vimElements();
-	if (elements.empty()) {
-		return false;
-	}
-	const auto visible = _visibleBottom - _visibleTop;
-	auto target = elements.back();
-	for (const auto element : elements) {
-		const auto top = itemTop(element);
-		const auto shown = std::min(element->height(), visible);
-		if (top >= 0 && top + shown / 2 < _visibleBottom) {
-			target = element;
-		} else if (top >= _visibleBottom) {
-			break;
-		}
-	}
-	vimSelect(target);
-	return true;
+	return _vim.selectLast();
 }
 
 ChatHelpers::VimMessageResult ListWidget::vimMessageCommand(
 		ChatHelpers::VimMessageCommand command) {
-	using Command = ChatHelpers::VimMessageCommand;
-	using Result = ChatHelpers::VimMessageResult;
-	const auto view = viewForItem(_vimSelectedItem);
-	if (!view) {
-		return vimReselect() ? Result::Stay : Result::Leave;
-	}
-	switch (command) {
-	case Command::Up:
-	case Command::Down: {
-		const auto elements = vimElements();
-		const auto i = ranges::find(elements, view);
-		if (i == end(elements)) {
-			return Result::Leave;
-		} else if (command == Command::Down) {
-			if (i + 1 == end(elements)) {
-				return Result::Leave;
-			}
-			vimSelect(*(i + 1));
-		} else if (i != begin(elements)) {
-			vimSelect(*(i - 1));
-		} else {
-			_delegate->listScrollTo(0, false);
-		}
-	} break;
-	case Command::Top:
-	case Command::Bottom: vimSelectEdge(command == Command::Top); break;
-	case Command::HalfPageUp: vimScrollPage(view, -0.5); break;
-	case Command::HalfPageDown: vimScrollPage(view, 0.5); break;
-	case Command::PageUp: vimScrollPage(view, -1.); break;
-	case Command::PageDown: vimScrollPage(view, 1.); break;
-	case Command::Reply:
-		replyToMessageRequestNotify({ view->data()->fullId() });
-		return Result::Insert;
-	case Command::Open: vimOpen(view); break;
-	case Command::CopyImage: vimCopyImage(view); break;
-	case Command::React: toggleFavoriteReaction(view); break;
-	case Command::Reactions: vimShowContextMenu(view, true); break;
-	case Command::Menu: vimShowContextMenu(view, false); break;
-	case Command::Copy: vimCopy(view); break;
-	case Command::Delete: vimDelete(view->data()); break;
-	case Command::Edit: return vimEdit(view) ? Result::Insert : Result::Stay;
-	case Command::Forward: vimForward(view->data()); break;
-	case Command::Pin: vimPin(view->data()); break;
-	case Command::Select: vimToggleSelected(view); break;
-	case Command::SpeedUp: vimChangeSpeed(1); break;
-	case Command::SpeedDown: vimChangeSpeed(-1); break;
-	case Command::SpeedReset: vimChangeSpeed(0); break;
-	}
-	return Result::Stay;
+	return _vim.command(command);
 }
 
-bool ListWidget::vimReselect() {
-	_vimSelectedItem = nullptr;
-	const auto y = std::exchange(_vimSelectedTop, -1);
-	if (y < 0) {
-		return false;
-	}
-	auto target = (Element*)nullptr;
-	for (const auto element : vimElements()) {
-		target = element;
-		if (itemTop(element) + element->height() > y) {
-			break;
-		}
-	}
-	if (!target) {
-		return false;
-	}
-	vimSelect(target);
-	return true;
+bool ListWidget::vimShowHints() {
+	return _vim.showHints();
+}
+
+bool ListWidget::vimHintKey(QChar key) {
+	return _vim.hintKey(key);
+}
+
+void ListWidget::vimFinishSelection() {
+	_vim.finish();
+}
+
+std::vector<Element*> ListWidget::vimAccessible() const {
+	return accessibleElements();
+}
+
+Element *ListWidget::vimViewFor(const HistoryItem *item) const {
+	return viewForItem(item);
+}
+
+int ListWidget::vimTop(not_null<const Element*> view) const {
+	return itemTop(view);
+}
+
+int ListWidget::vimLeft(not_null<const Element*> view) const {
+	return SelectionViewOffset(this, view);
+}
+
+int ListWidget::vimVisibleTop() const {
+	return _visibleTop;
+}
+
+int ListWidget::vimVisibleBottom() const {
+	return _visibleBottom;
+}
+
+void ListWidget::vimScrollTo(int top) {
+	_delegate->listScrollTo(top, false);
+}
+
+void ListWidget::vimRepaint(not_null<const Element*> view) {
+	repaintItem(view);
 }
 
 bool ListWidget::vimEdgeLoaded(bool top) const {
@@ -4062,27 +4013,68 @@ bool ListWidget::vimEdgeLoaded(bool top) const {
 		: (loadedAtBottomKnown() && loadedAtBottom());
 }
 
-void ListWidget::vimSelectEdge(bool top) {
-	const auto elements = vimElements();
-	if (vimEdgeLoaded(top) && !elements.empty()) {
-		vimSelect(top ? elements.front() : elements.back());
-		return;
-	}
-	_vimPendingEdge = top ? VimEdge::Top : VimEdge::Bottom;
+void ListWidget::vimJumpToEdge(bool top) {
 	_delegate->listVimJumpToEdge(top);
 }
 
-void ListWidget::vimApplyPendingEdge() {
-	if (_vimPendingEdge == VimEdge::None) {
-		return;
+bool ListWidget::vimEnterSelection() {
+	return _vimEnterSelection && _vimEnterSelection();
+}
+
+void ListWidget::vimOpenPhoto(not_null<PhotoData*> photo, FullMsgId id) {
+	elementOpenPhoto(photo, id);
+}
+
+void ListWidget::vimOpenDocument(
+		not_null<DocumentData*> document,
+		FullMsgId id) {
+	elementOpenDocument(document, id, false);
+}
+
+void ListWidget::vimActivate(const ClickHandlerPtr &link, FullMsgId id) {
+	ActivateClickHandler(window(), link, {
+		Qt::LeftButton,
+		QVariant::fromValue(prepareClickHandlerContext(id))
+	});
+}
+
+Ui::PopupMenu *ListWidget::vimShowMenu(QPoint position) {
+	auto e = QContextMenuEvent(
+		QContextMenuEvent::Keyboard,
+		position,
+		mapToGlobal(position));
+	showContextMenu(&e);
+	return _menu.get();
+}
+
+void ListWidget::vimToast(const QString &text) {
+	controller()->showToast(text);
+}
+
+not_null<QWidget*> ListWidget::vimWidget() {
+	return this;
+}
+
+ChatHelpers::VimMessageResult ListWidget::vimAct(
+		ChatHelpers::VimMessageCommand command,
+		not_null<Element*> view) {
+	using Command = ChatHelpers::VimMessageCommand;
+	using Result = ChatHelpers::VimMessageResult;
+	switch (command) {
+	case Command::Reply:
+		replyToMessageRequestNotify({ view->data()->fullId() });
+		return Result::Insert;
+	case Command::CopyImage: vimCopyImage(view); break;
+	case Command::React: toggleFavoriteReaction(view); break;
+	case Command::Copy: vimCopy(view); break;
+	case Command::Delete: vimDelete(view->data()); break;
+	case Command::Edit: return vimEdit(view) ? Result::Insert : Result::Stay;
+	case Command::Forward: vimForward(view->data()); break;
+	case Command::Pin: vimPin(view->data()); break;
+	case Command::Select: vimToggleSelected(view); break;
+	default: break;
 	}
-	const auto top = (_vimPendingEdge == VimEdge::Top);
-	const auto elements = vimElements();
-	if (!vimEdgeLoaded(top) || elements.empty()) {
-		return;
-	}
-	_vimPendingEdge = VimEdge::None;
-	vimSelect(top ? elements.front() : elements.back());
+	return Result::Stay;
 }
 
 void ListWidget::vimCopy(not_null<Element*> view) {
@@ -4183,166 +4175,14 @@ void ListWidget::setVimEnterSelection(Fn<bool()> callback) {
 	_vimEnterSelection = std::move(callback);
 }
 
-void ListWidget::vimFinishSelection() {
-	_vimSelectedTop = -1;
-	_vimPendingEdge = VimEdge::None;
-	if (const auto view = viewForItem(base::take(_vimSelectedItem))) {
-		repaintItem(view);
-	}
-}
-
-std::vector<Element*> ListWidget::vimElements() const {
-	auto result = accessibleElements();
-	result.erase(ranges::remove_if(result, [](Element *view) {
-		return view->data()->isService();
-	}), end(result));
-	return result;
-}
-
 Ui::ChatPaintHighlight ListWidget::itemHighlight(
 		not_null<const HistoryItem*> item) const {
 	auto result = _highlighter.state(item);
-	if (item == _vimSelectedItem) {
+	if (item == _vim.item()) {
 		result.opacity = 1.;
 		result.range = {};
 	}
 	return result;
-}
-
-void ListWidget::vimSelect(not_null<Element*> view) {
-	vimMark(view);
-	vimScrollTo(view);
-}
-
-void ListWidget::vimMark(not_null<Element*> view) {
-	if (const auto was = viewForItem(_vimSelectedItem)) {
-		repaintItem(was);
-	}
-	_vimSelectedItem = view->data();
-	_vimSelectedTop = itemTop(view);
-	repaintItem(view);
-}
-
-void ListWidget::vimSelectByClick(not_null<Element*> view) {
-	if (!view->data()->isService()
-		&& _vimEnterSelection
-		&& _vimEnterSelection()) {
-		vimMark(view);
-	}
-}
-
-void ListWidget::vimScrollTo(not_null<Element*> view) {
-	const auto top = itemTop(view);
-	const auto bottom = top + view->height();
-	const auto visible = _visibleBottom - _visibleTop;
-	if (top < _visibleTop || bottom - top > visible) {
-		_delegate->listScrollTo(top, false);
-	} else if (bottom > _visibleBottom) {
-		_delegate->listScrollTo(bottom - visible, false);
-	}
-}
-
-void ListWidget::vimScrollToCenter(not_null<Element*> view) {
-	const auto visible = _visibleBottom - _visibleTop;
-	_delegate->listScrollTo(
-		itemTop(view) - std::max(visible - view->height(), 0) / 2,
-		false);
-}
-
-void ListWidget::vimScrollPage(not_null<Element*> view, float64 pages) {
-	const auto delta = int(base::SafeRound(
-		pages * (_visibleBottom - _visibleTop)));
-	_delegate->listScrollTo(_visibleTop + delta, false);
-	const auto y = itemTop(view) + view->height() / 2 + delta;
-	auto target = view.get();
-	for (const auto element : vimElements()) {
-		target = element;
-		if (itemTop(element) + element->height() > y) {
-			break;
-		}
-	}
-	vimSelect(target);
-}
-
-void ListWidget::vimOpen(not_null<Element*> view) {
-	const auto item = view->data();
-	const auto media = item->media();
-	if (const auto photo = media ? media->photo() : nullptr) {
-		elementOpenPhoto(photo, item->fullId());
-		return;
-	} else if (const auto document = media ? media->document() : nullptr) {
-		elementOpenDocument(document, item->fullId(), false);
-		return;
-	}
-	const auto elements = vimElements();
-	const auto i = ranges::find(elements, view.get());
-	if (i == end(elements)) {
-		return;
-	}
-	const auto playable = [](Element *element) {
-		return VimPlayableDocument(element->data()) != nullptr;
-	};
-	const auto below = std::find_if(i + 1, end(elements), playable);
-	const auto above = std::find_if(
-		std::make_reverse_iterator(i),
-		rend(elements),
-		playable);
-	const auto target = (below != end(elements))
-		? *below
-		: (above != rend(elements))
-		? *above
-		: nullptr;
-	if (target) {
-		const auto targetItem = target->data();
-		elementOpenDocument(
-			VimPlayableDocument(targetItem),
-			targetItem->fullId(),
-			false);
-		vimSelect(target);
-		vimScrollToCenter(target);
-	}
-}
-
-bool ListWidget::vimShowHints() {
-	auto hints = std::vector<VimHint>();
-	for (const auto view : vimElements()) {
-		const auto top = itemTop(view);
-		if (top < _visibleBottom && top + view->height() > _visibleTop) {
-			VimCollectHints(
-				hints,
-				view,
-				QPoint(SelectionViewOffset(this, view), top),
-				_visibleTop,
-				_visibleBottom);
-		}
-	}
-	_vimHints = hints.empty()
-		? nullptr
-		: std::make_unique<VimLinkHints>(
-			this,
-			QRect(0, _visibleTop, width(), _visibleBottom - _visibleTop),
-			std::move(hints));
-	return (_vimHints != nullptr);
-}
-
-bool ListWidget::vimHintKey(QChar key) {
-	if (!_vimHints) {
-		return false;
-	}
-	const auto chosen = key.isNull()
-		? std::nullopt
-		: _vimHints->key(key);
-	if (key.isNull() || _vimHints->finished()) {
-		_vimHints = nullptr;
-	}
-	const auto active = (_vimHints != nullptr);
-	if (chosen) {
-		ActivateClickHandler(window(), chosen->link, {
-			Qt::LeftButton,
-			QVariant::fromValue(prepareClickHandlerContext(chosen->itemId))
-		});
-	}
-	return active;
 }
 
 void ListWidget::vimCopyImage(not_null<Element*> view) {
@@ -4352,33 +4192,6 @@ void ListWidget::vimCopyImage(not_null<Element*> view) {
 		return;
 	} else if (!showCopyMediaRestriction(item)) {
 		media->setToClipboard();
-	}
-}
-
-void ListWidget::vimChangeSpeed(int steps) {
-	const auto speed = VimChangePlaybackSpeed(steps);
-	controller()->showToast(u"%1x"_q.arg(speed));
-}
-
-void ListWidget::vimShowContextMenu(
-		not_null<Element*> view,
-		bool reactions) {
-	const auto geometry = view->innerGeometry().translated(
-		0,
-		itemTop(view));
-	const auto local = QPoint(
-		geometry.x() + geometry.width() / 2,
-		std::clamp(
-			geometry.y() + geometry.height() / 2,
-			_visibleTop,
-			_visibleBottom));
-	auto e = QContextMenuEvent(
-		QContextMenuEvent::Keyboard,
-		local,
-		mapToGlobal(local));
-	showContextMenu(&e);
-	if (_menu) {
-		Reactions::SetupMenuKeyboard(_menu.get(), reactions);
 	}
 }
 
@@ -4440,7 +4253,7 @@ void ListWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 		return;
 	}
 	const auto vimItem = (e->reason() == QContextMenuEvent::Keyboard)
-		? _vimSelectedItem
+		? _vim.item()
 		: nullptr;
 	if (e->reason() == QContextMenuEvent::Mouse) {
 		mouseActionUpdate(e->globalPos());
@@ -5448,7 +5261,7 @@ void ListWidget::mouseActionFinish(
 	_mouseTextAnchor = TextState();
 	_selectScroll.cancel();
 	if (const auto view = viewForItem(vimClickId)) {
-		vimSelectByClick(view);
+		_vim.selectByClick(view);
 	}
 
 	if (QGuiApplication::clipboard()->supportsSelection()
@@ -6283,9 +6096,7 @@ void ListWidget::itemRemoved(not_null<const HistoryItem*> item) {
 	if (_accessibilitySelectionAnchor == item) {
 		_accessibilitySelectionAnchor = nullptr;
 	}
-	if (_vimSelectedItem == item) {
-		_vimSelectedItem = nullptr;
-	}
+	_vim.itemRemoved(item);
 	_accessibilityIdentities.remove(item);
 	_animatedStickersPlayed.remove(item);
 	const auto i = _views.find(item);
@@ -7246,60 +7057,6 @@ CopyRestrictionType CopyMediaRestrictionTypeFor(
 		: peer->isBroadcast()
 		? CopyRestrictionType::Channel
 		: CopyRestrictionType::Group;
-}
-
-DocumentData *VimPlayableDocument(not_null<HistoryItem*> item) {
-	const auto media = item->media();
-	const auto document = media ? media->document() : nullptr;
-	return (document
-		&& (document->isVoiceMessage()
-			|| document->isSong()
-			|| document->isAudioFile()
-			|| document->isVideoMessage()
-			|| document->isVideoFile()))
-		? document
-		: nullptr;
-}
-
-std::pair<PhotoData*, HistoryItem*> VimMessagePhoto(
-		not_null<HistoryItem*> item) {
-	for (const auto &part : VimGroupItems(item)) {
-		const auto media = part->media();
-		const auto page = media ? media->webpage() : nullptr;
-		const auto photo = (media && media->photo())
-			? media->photo()
-			: page
-			? page->photo
-			: nullptr;
-		if (photo) {
-			return { photo, part };
-		}
-	}
-	return {};
-}
-
-float64 VimChangePlaybackSpeed(int steps) {
-	const auto player = ::Media::Player::instance();
-	const auto song = (player->getActiveType() == AudioMsgId::Type::Song);
-	auto &settings = Core::App().settings();
-	const auto current = song
-		? settings.audioPlaybackSpeed()
-		: settings.voicePlaybackSpeed();
-	const auto speed = steps
-		? std::clamp(
-			(base::SafeRound(current / kVimSpeedStep) + steps)
-				* kVimSpeedStep,
-			::Media::kSpeedMin,
-			::Media::kSpeedMax)
-		: 1.;
-	if (song) {
-		settings.setAudioPlaybackSpeed(speed);
-	} else {
-		settings.setVoicePlaybackSpeed(speed);
-	}
-	Core::App().saveSettingsDelayed();
-	player->updatePlaybackSpeed();
-	return speed;
 }
 
 CopyRestrictionType SelectRestrictionTypeFor(

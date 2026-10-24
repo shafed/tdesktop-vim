@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_element.h"
 #include "history/view/history_view_cursor_state.h"
 #include "history/view/history_view_keyboard_text_selection.h"
+#include "history/view/history_view_vim_selection.h"
 #include "history/history_inner_widget_accessibility.h"
 #include "history/history_view_highlight_manager.h"
 #include "history/history_view_top_toast.h"
@@ -81,7 +82,6 @@ struct SectionShow;
 } // namespace Window
 
 namespace HistoryView {
-class VimLinkHints;
 
 class AboutView;
 struct TextState;
@@ -339,7 +339,8 @@ private:
 class ListWidget final
 	: public Ui::RpWidget
 	, public ElementDelegate
-	, public Ui::AbstractTooltipShower {
+	, public Ui::AbstractTooltipShower
+	, private VimSelectionDelegate {
 public:
 	ListWidget(
 		QWidget *parent,
@@ -645,23 +646,31 @@ private:
 		int barIndex) const;
 	void toggleMessageSelection();
 	void playPauseFocusedMedia();
-	[[nodiscard]] std::vector<Element*> vimElements() const;
 	[[nodiscard]] Ui::ChatPaintHighlight itemHighlight(
 		not_null<const HistoryItem*> item) const;
-	void vimSelect(not_null<Element*> view);
-	void vimMark(not_null<Element*> view);
-	void vimSelectByClick(not_null<Element*> view);
-	void vimScrollTo(not_null<Element*> view);
-	void vimScrollToCenter(not_null<Element*> view);
-	void vimScrollPage(not_null<Element*> view, float64 pages);
-	void vimOpen(not_null<Element*> view);
 	void vimCopyImage(not_null<Element*> view);
-	void vimChangeSpeed(int steps);
-	void vimShowContextMenu(not_null<Element*> view, bool reactions);
-	bool vimReselect();
-	[[nodiscard]] bool vimEdgeLoaded(bool top) const;
-	void vimSelectEdge(bool top);
-	void vimApplyPendingEdge();
+	std::vector<Element*> vimAccessible() const override;
+	Element *vimViewFor(const HistoryItem *item) const override;
+	int vimTop(not_null<const Element*> view) const override;
+	int vimLeft(not_null<const Element*> view) const override;
+	int vimVisibleTop() const override;
+	int vimVisibleBottom() const override;
+	void vimScrollTo(int top) override;
+	void vimRepaint(not_null<const Element*> view) override;
+	bool vimEdgeLoaded(bool top) const override;
+	void vimJumpToEdge(bool top) override;
+	bool vimEnterSelection() override;
+	void vimOpenPhoto(not_null<PhotoData*> photo, FullMsgId id) override;
+	void vimOpenDocument(
+		not_null<DocumentData*> document,
+		FullMsgId id) override;
+	void vimActivate(const ClickHandlerPtr &link, FullMsgId id) override;
+	Ui::PopupMenu *vimShowMenu(QPoint position) override;
+	void vimToast(const QString &text) override;
+	not_null<QWidget*> vimWidget() override;
+	ChatHelpers::VimMessageResult vimAct(
+		ChatHelpers::VimMessageCommand command,
+		not_null<Element*> view) override;
 	void vimCopy(not_null<Element*> view);
 	void vimDelete(not_null<HistoryItem*> item);
 	bool vimEdit(not_null<Element*> view);
@@ -1091,16 +1100,8 @@ private:
 	bool _announceFirstMessages = false;
 	HistoryItem *_accessibilityFocusedItem = nullptr;
 	HistoryItem *_accessibilitySelectionAnchor = nullptr;
-	enum class VimEdge {
-		None,
-		Top,
-		Bottom,
-	};
-	HistoryItem *_vimSelectedItem = nullptr;
+	VimSelection _vim{ this };
 	Fn<bool()> _vimEnterSelection;
-	int _vimSelectedTop = -1;
-	VimEdge _vimPendingEdge = VimEdge::None;
-	std::unique_ptr<VimLinkHints> _vimHints;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,
 		quintptr> _accessibilityIdentities;
@@ -1172,9 +1173,5 @@ void ConfirmSendNowSelectedItems(not_null<ListWidget*> widget);
 	not_null<HistoryItem*> item);
 [[nodiscard]] CopyRestrictionType SelectRestrictionTypeFor(
 	not_null<PeerData*> peer);
-[[nodiscard]] DocumentData *VimPlayableDocument(not_null<HistoryItem*> item);
-[[nodiscard]] std::pair<PhotoData*, HistoryItem*> VimMessagePhoto(
-	not_null<HistoryItem*> item);
-float64 VimChangePlaybackSpeed(int steps);
 
 } // namespace HistoryView
