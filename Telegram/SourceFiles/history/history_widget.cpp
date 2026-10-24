@@ -3390,7 +3390,7 @@ void HistoryWidget::showHistory(
 		_scrollToAnimation.stop();
 
 		setHistory(nullptr);
-		ChatHelpers::FinishVimMessageSelection(_field);
+		ChatHelpers::ResetVimMode(_field);
 		_list = nullptr;
 		_peer = nullptr;
 		_suggestOptions = nullptr;

@@ -22,7 +22,7 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 | `k` on the first line | enter message selection on the last message on screen   |
 | click on a message    | enter message selection on the clicked message          |
 
-An empty field starts in Insert when it gets focus.
+A chat opens with the field in Normal; after sending it stays in Insert.
 The click is a plain left click on the message's text or empty space;
 links, media, buttons and dragging keep their usual behaviour.
 User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).

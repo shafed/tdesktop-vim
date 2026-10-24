@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtCore/QMimeData>
 #include <QtGui/QTextBlock>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QTextEdit>
 
@@ -644,12 +645,18 @@ Widget::Widget(
 		return base::EventFilterResult::Cancel;
 	});
 
-	base::install_event_filter(this, [=](not_null<QEvent*> e) {
+	// Core::Application swallows every ShortcutOverride, so catch it first.
+	base::install_event_filter(this, qApp, [=](not_null<QEvent*> e) {
+		if (e->type() != QEvent::ShortcutOverride) {
+			return base::EventFilterResult::Continue;
+		}
 		const auto key = static_cast<QKeyEvent*>(e.get());
-		const auto mods = (e->type() == QEvent::ShortcutOverride)
-			? (key->modifiers() & ~Qt::KeypadModifier)
-			: Qt::KeyboardModifiers();
-		if (mods != Qt::ControlModifier
+		const auto focused = QApplication::focusWidget();
+		const auto mods = key->modifiers() & ~Qt::KeypadModifier;
+		if (!focused
+			|| (focused != this && !isAncestorOf(focused))
+			|| _searchHasFocus
+			|| mods != Qt::ControlModifier
 			|| (key->key() != Qt::Key_L && key->key() != 0x0414)) {
 			return base::EventFilterResult::Continue;
 		}

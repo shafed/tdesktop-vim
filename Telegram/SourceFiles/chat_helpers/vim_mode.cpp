@@ -129,6 +129,7 @@ public:
 	void setMessageSelection(VimMessageSelection selection);
 	[[nodiscard]] bool enterSelection();
 	void finishSelection();
+	void reset();
 
 private:
 	[[nodiscard]] bool firstLineUp(not_null<QKeyEvent*> e) const;
@@ -294,9 +295,6 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 		return !_insert && !key->text().isEmpty();
 	}
 	const auto result = FakeVimHandler::eventFilter(o, e);
-	if (type == QEvent::FocusIn) {
-		enterInsertIfEmpty();
-	}
 	if (type == QEvent::FocusIn || type == QEvent::FocusOut) {
 		updateCursorWidth();
 	}
@@ -343,6 +341,14 @@ bool Handler::enterSelection() {
 	_selecting = true;
 	updateCursorWidth();
 	return true;
+}
+
+void Handler::reset() {
+	finishSelection();
+	_hinting = false;
+	if (_insert || _commandLine) {
+		handleInput(u"<Esc>"_q);
+	}
 }
 
 void Handler::finishSelection() {
@@ -793,6 +799,15 @@ void SetVimMessageSelection(
 			Qt::FindDirectChildrenOnly)) {
 		static_cast<Handler*>(handler)->setMessageSelection(
 			std::move(selection));
+	}
+}
+
+void ResetVimMode(not_null<Ui::InputField*> field) {
+	const auto editor = field->rawTextEdit();
+	if (const auto handler = editor->findChild<FakeVimHandler*>(
+			QString(),
+			Qt::FindDirectChildrenOnly)) {
+		static_cast<Handler*>(handler)->reset();
 	}
 }
 
