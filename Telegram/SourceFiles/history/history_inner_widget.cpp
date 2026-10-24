@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/reactions/history_view_reactions_selector.h"
 #include "history/view/history_view_about_view.h"
 #include "history/view/history_view_drag.h"
+#include "history/view/history_view_list_widget.h"
 #include "history/view/history_view_message.h"
 #include "history/view/history_view_service_message.h"
 #include "history/view/history_view_cursor_state.h"
@@ -6301,7 +6302,7 @@ ChatHelpers::VimMessageResult HistoryInner::vimMessageCommand(
 	case Command::Reply:
 		_widget->replyToMessage(view->data());
 		return Result::Insert;
-	case Command::Open: vimOpen(view->data()); break;
+	case Command::Open: vimOpen(view); break;
 	case Command::React: toggleFavoriteReaction(view); break;
 	case Command::Reactions: vimShowContextMenu(view, true); break;
 	case Command::Menu: vimShowContextMenu(view, false); break;
@@ -6524,14 +6525,40 @@ void HistoryInner::vimScrollPage(not_null<Element*> view, float64 pages) {
 	vimSelect(target);
 }
 
-void HistoryInner::vimOpen(not_null<HistoryItem*> item) {
+void HistoryInner::vimOpen(not_null<Element*> view) {
+	const auto item = view->data();
 	const auto media = item->media();
-	if (!media) {
-		return;
-	} else if (const auto photo = media->photo()) {
+	if (const auto photo = media ? media->photo() : nullptr) {
 		elementOpenPhoto(photo, item->fullId());
-	} else if (const auto document = media->document()) {
+		return;
+	} else if (const auto document = media ? media->document() : nullptr) {
 		elementOpenDocument(document, item->fullId(), false);
+		return;
+	}
+	const auto elements = vimElements();
+	const auto i = ranges::find(elements, view);
+	if (i == end(elements)) {
+		return;
+	}
+	const auto playable = [](Element *element) {
+		return HistoryView::VimPlayableDocument(element->data()) != nullptr;
+	};
+	const auto below = std::find_if(i + 1, end(elements), playable);
+	const auto above = std::find_if(
+		std::make_reverse_iterator(i),
+		rend(elements),
+		playable);
+	const auto target = (below != end(elements))
+		? *below
+		: (above != rend(elements))
+		? *above
+		: nullptr;
+	if (target) {
+		const auto targetItem = target->data();
+		elementOpenDocument(
+			HistoryView::VimPlayableDocument(targetItem),
+			targetItem->fullId(),
+			false);
 	}
 }
 

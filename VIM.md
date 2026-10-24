@@ -3,7 +3,8 @@
 A fork of Telegram Desktop 7.3.3 (branch `vim`). The message field runs
 [FakeVim](https://github.com/hluk/FakeVim); messages, the chat list and the
 forward box are driven by Vim-style keys. Russian (ЙЦУКЕН) layout works:
-letters are mapped to their Latin places.
+keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
+`Shift+4` (`;`) is `$`.
 
 ## Message field
 
@@ -31,6 +32,7 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `r`                 | reply, the field goes to Insert                                                |
 | `e`                 | edit, the field goes to Insert                                                 |
 | `o`, `Enter`        | open photo / video, play voice / audio, open a file                            |
+|                     | without media: play the nearest voice / audio / video below, else above        |
 | `-`                 | toggle the favourite reaction                                                  |
 | `+`                 | reaction strip: `h` / `l` move, `Enter` sets, `j` / `k` go to the menu         |
 | `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
