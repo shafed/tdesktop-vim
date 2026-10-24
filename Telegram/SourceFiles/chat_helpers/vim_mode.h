@@ -13,6 +13,29 @@ class InputField;
 
 namespace ChatHelpers {
 
+enum class VimMessageCommand {
+	Up,
+	Down,
+	HalfPageUp,
+	HalfPageDown,
+	PageUp,
+	PageDown,
+	Reply,
+	Open,
+	React,
+	Menu,
+};
+
+struct VimMessageSelection {
+	Fn<bool()> start;
+	Fn<bool(VimMessageCommand)> command;
+	Fn<void()> finish;
+};
+
 void InitVimMode(not_null<Ui::InputField*> field);
+void SetVimMessageSelection(
+	not_null<Ui::InputField*> field,
+	VimMessageSelection selection);
+void FinishVimMessageSelection(not_null<Ui::InputField*> field);
 
 } // namespace ChatHelpers

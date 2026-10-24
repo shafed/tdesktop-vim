@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_polls.h"
 #include "chat_helpers/stickers_emoji_pack.h"
+#include "chat_helpers/vim_mode.h"
 #include "core/application.h"
 #include "core/file_utilities.h"
 #include "core/click_handler_types.h"
@@ -1621,7 +1622,7 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
 			context.selection = selection.selection;
 			context.fullMessageSelected = selection.fullMessageSelected;
 			context.messageSelection = selection.messageSelection;
-			context.highlight = _widget->itemHighlight(view->data());
+			context.highlight = itemHighlight(view->data());
 			view->draw(p, context);
 			processPainted(view, top, height);
 
@@ -1690,7 +1691,7 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
 				context.selection = selection.selection;
 				context.fullMessageSelected = selection.fullMessageSelected;
 				context.messageSelection = selection.messageSelection;
-				context.highlight = _widget->itemHighlight(item);
+				context.highlight = itemHighlight(item);
 				view->draw(p, context);
 				processPainted(view, top, height);
 			}
@@ -2518,6 +2519,9 @@ void HistoryInner::itemRemoved(not_null<const HistoryItem*> item) {
 	if (_accessibilitySelectionAnchor == item) {
 		_accessibilitySelectionAnchor = nullptr;
 	}
+	if (_vimSelectedItem == item) {
+		_vimSelectedItem = nullptr;
+	}
 	_accessibilityIdentities.remove(item);
 
 	if ((_dragSelFrom && _dragSelFrom->data() == item)
@@ -2792,12 +2796,17 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 	if (e->reason() == QContextMenuEvent::Mouse) {
 		mouseActionUpdate(e->globalPos());
 	} else if (e->reason() == QContextMenuEvent::Keyboard) {
-		if (_accessibilityFocusedItem) {
+		if (_vimSelectedItem) {
+			_dragStateItem = _vimSelectedItem;
+		} else if (_accessibilityFocusedItem) {
 			_dragStateItem = _accessibilityFocusedItem;
 		}
 	}
 
-	const auto link = ClickHandler::getActive();
+	const auto vimItem = (e->reason() == QContextMenuEvent::Keyboard)
+		? _vimSelectedItem
+		: nullptr;
+	const auto link = vimItem ? ClickHandlerPtr() : ClickHandler::getActive();
 	if (_controller->showFrozenError()) {
 		return;
 	} else if (link
@@ -3897,7 +3906,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 	}
 	using namespace HistoryView::Reactions;
 	const auto desiredPosition = e->globalPos();
-	const auto reactItem = Element::Hovered()
+	const auto reactItem = vimItem
+		? vimItem
+		: Element::Hovered()
 		? Element::Hovered()->data().get()
 		: nullptr;
 	const auto attached = reactItem
@@ -6241,6 +6252,154 @@ void HistoryInner::playPauseFocusedMedia() {
 			}
 		}
 	}
+}
+
+bool HistoryInner::vimSelectLast() {
+	const auto elements = vimElements();
+	if (elements.empty()) {
+		return false;
+	}
+	vimSelect(elements.back());
+	return true;
+}
+
+bool HistoryInner::vimMessageCommand(
+		ChatHelpers::VimMessageCommand command) {
+	using Command = ChatHelpers::VimMessageCommand;
+	const auto view = viewByItem(_vimSelectedItem);
+	if (!view) {
+		_vimSelectedItem = nullptr;
+		return false;
+	}
+	switch (command) {
+	case Command::Up:
+	case Command::Down: {
+		const auto elements = vimElements();
+		const auto i = ranges::find(elements, view);
+		if (i == end(elements)) {
+			return false;
+		} else if (command == Command::Down) {
+			if (i + 1 == end(elements)) {
+				return false;
+			}
+			vimSelect(*(i + 1));
+		} else if (i != begin(elements)) {
+			vimSelect(*(i - 1));
+		} else {
+			_scroll->scrollToY(0);
+		}
+	} break;
+	case Command::HalfPageUp: vimScrollPage(view, -0.5); break;
+	case Command::HalfPageDown: vimScrollPage(view, 0.5); break;
+	case Command::PageUp: vimScrollPage(view, -1.); break;
+	case Command::PageDown: vimScrollPage(view, 1.); break;
+	case Command::Reply: _widget->replyToMessage(view->data()); break;
+	case Command::Open: vimOpen(view->data()); break;
+	case Command::React: toggleFavoriteReaction(view); break;
+	case Command::Menu: vimShowContextMenu(view); break;
+	}
+	return true;
+}
+
+void HistoryInner::vimFinishSelection() {
+	if (const auto view = viewByItem(base::take(_vimSelectedItem))) {
+		repaintItem(view);
+	}
+}
+
+std::vector<HistoryView::Element*> HistoryInner::vimElements() const {
+	auto result = accessibleElements();
+	result.erase(ranges::remove_if(result, [](Element *view) {
+		return view->data()->isService();
+	}), end(result));
+	return result;
+}
+
+Ui::ChatPaintHighlight HistoryInner::itemHighlight(
+		not_null<const HistoryItem*> item) const {
+	auto result = _widget->itemHighlight(item);
+	if (item == _vimSelectedItem) {
+		result.opacity = 1.;
+		result.range = {};
+	}
+	return result;
+}
+
+void HistoryInner::vimSelect(not_null<Element*> view) {
+	if (const auto was = viewByItem(_vimSelectedItem)) {
+		repaintItem(was);
+	}
+	_vimSelectedItem = view->data();
+	repaintItem(view);
+	vimScrollTo(view);
+}
+
+void HistoryInner::vimScrollTo(not_null<Element*> view) {
+	const auto top = itemTop(view);
+	if (top < 0) {
+		return;
+	}
+	const auto bottom = top + view->height();
+	const auto visible = _visibleAreaBottom - _visibleAreaTop;
+	if (top < _visibleAreaTop || bottom - top > visible) {
+		_scroll->scrollToY(top);
+	} else if (bottom > _visibleAreaBottom) {
+		_scroll->scrollToY(bottom - visible);
+	}
+}
+
+void HistoryInner::vimScrollPage(not_null<Element*> view, float64 pages) {
+	const auto top = itemTop(view);
+	if (top < 0) {
+		return;
+	}
+	const auto delta = int(base::SafeRound(
+		pages * (_visibleAreaBottom - _visibleAreaTop)));
+	_scroll->scrollToY(std::clamp(
+		_scroll->scrollTop() + delta,
+		0,
+		_scroll->scrollTopMax()));
+	const auto y = top + view->height() / 2 + delta;
+	auto target = view.get();
+	for (const auto element : vimElements()) {
+		const auto elementTop = itemTop(element);
+		if (elementTop < 0) {
+			continue;
+		}
+		target = element;
+		if (elementTop + element->height() > y) {
+			break;
+		}
+	}
+	vimSelect(target);
+}
+
+void HistoryInner::vimOpen(not_null<HistoryItem*> item) {
+	const auto media = item->media();
+	if (!media) {
+		return;
+	} else if (const auto photo = media->photo()) {
+		elementOpenPhoto(photo, item->fullId());
+	} else if (const auto document = media->document()) {
+		elementOpenDocument(document, item->fullId(), false);
+	}
+}
+
+void HistoryInner::vimShowContextMenu(not_null<Element*> view) {
+	const auto geometry = view->innerGeometry().translated(
+		0,
+		itemTop(view));
+	const auto local = QPoint(
+		geometry.x() + geometry.width() / 2,
+		std::clamp(
+			geometry.y() + geometry.height() / 2,
+			_visibleAreaTop,
+			_visibleAreaBottom));
+	auto e = QContextMenuEvent(
+		QContextMenuEvent::Keyboard,
+		local,
+		mapToGlobal(local));
+	showContextMenu(&e);
 }
 
 void HistoryInner::forwardItem(FullMsgId itemId) {

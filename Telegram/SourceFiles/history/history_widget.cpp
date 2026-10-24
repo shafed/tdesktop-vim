@@ -160,6 +160,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/bot_keyboard.h"
 #include "chat_helpers/message_field.h"
 #include "chat_helpers/rich_paste_toast.h"
+#include "chat_helpers/vim_mode.h"
 #include "menu/menu_send.h"
 #include "menu/menu_timecode_action.h"
 #include "mtproto/mtproto_config.h"
@@ -568,6 +569,17 @@ HistoryWidget::HistoryWidget(
 		return false;
 	});
 	InitMessageFieldFade(_field, st::historyComposeField.textBg);
+	ChatHelpers::SetVimMessageSelection(_field, {
+		.start = [=] { return _list && _list->vimSelectLast(); },
+		.command = [=](ChatHelpers::VimMessageCommand command) {
+			return _list && _list->vimMessageCommand(command);
+		},
+		.finish = [=] {
+			if (_list) {
+				_list->vimFinishSelection();
+			}
+		},
+	});
 
 	setupFastButtonMode();
 	initAiButton();
@@ -3366,6 +3378,7 @@ void HistoryWidget::showHistory(
 		_scrollToAnimation.stop();
 
 		setHistory(nullptr);
+		ChatHelpers::FinishVimMessageSelection(_field);
 		_list = nullptr;
 		_peer = nullptr;
 		_suggestOptions = nullptr;

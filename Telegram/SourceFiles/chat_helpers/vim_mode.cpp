@@ -72,7 +72,16 @@ public:
 
 	[[nodiscard]] rpl::producer<QString> statusValue() const;
 
+	void setMessageSelection(VimMessageSelection selection);
+	void finishSelection();
+
 private:
+	[[nodiscard]] bool firstLineUp(not_null<QKeyEvent*> e) const;
+	void startSelection();
+	[[nodiscard]] bool selectionKey(not_null<QKeyEvent*> e);
+	[[nodiscard]] std::optional<VimMessageCommand> selectionCommand(
+		not_null<QKeyEvent*> e) const;
+	void runSelection(VimMessageCommand command);
 	[[nodiscard]] bool routeToVim(not_null<QKeyEvent*> e);
 	[[nodiscard]] float64 pageStep(not_null<QKeyEvent*> e) const;
 	void scrollHistory(float64 pages);
@@ -87,6 +96,8 @@ private:
 	const not_null<QTextEdit*> _editor;
 	const int _thinCursorWidth = 1;
 	rpl::variable<QString> _status;
+	VimMessageSelection _messages;
+	bool _selecting = false;
 	bool _insert = false;
 	bool _commandLine = false;
 	bool _awaitingChar = false;
@@ -102,6 +113,7 @@ Handler::Handler(not_null<Ui::InputField*> field)
 		disconnectFromEditor();
 	});
 	connect(_editor, &QTextEdit::cursorPositionChanged, this, [=] {
+		finishSelection();
 		updateCursorWidth();
 	});
 	modeChanged.set([=](bool insert) {
@@ -149,6 +161,9 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 	}
 	if (type == QEvent::KeyPress || type == QEvent::ShortcutOverride) {
 		const auto key = static_cast<QKeyEvent*>(e);
+		if (_selecting) {
+			return selectionKey(key);
+		}
 		if (const auto pages = pageStep(key); pages != 0.) {
 			if (type == QEvent::KeyPress) {
 				scrollHistory(pages);
@@ -169,6 +184,11 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 			}
 			return false;
 		}
+		const auto up = (type == QEvent::KeyPress)
+			&& !_awaitingChar
+			&& firstLineUp(key);
+		const auto position = _editor->textCursor().position();
+		const auto revision = _editor->document()->revision();
 		auto mapped = latinized(key);
 		const auto handled = mapped
 			? FakeVimHandler::eventFilter(o, mapped.get())
@@ -177,6 +197,13 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 			e->setAccepted(mapped->isAccepted());
 		}
 		if (type == QEvent::KeyPress) {
+			if (up
+				&& !_insert
+				&& !_commandLine
+				&& position == _editor->textCursor().position()
+				&& revision == _editor->document()->revision()) {
+				startSelection();
+			}
 			updateCursorWidth();
 		}
 		if (handled || type != QEvent::KeyPress) {
@@ -192,6 +219,118 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 		updateCursorWidth();
 	}
 	return result;
+}
+
+void Handler::setMessageSelection(VimMessageSelection selection) {
+	finishSelection();
+	_messages = std::move(selection);
+}
+
+bool Handler::firstLineUp(not_null<QKeyEvent*> e) const {
+	if (!_messages.start
+		|| _insert
+		|| _commandLine
+		|| (e->modifiers() & ~(Qt::KeypadModifier | Qt::ShiftModifier))
+		|| (e->text() != u"k"_q && e->text() != u"л"_q)) {
+		return false;
+	}
+	auto cursor = _editor->textCursor();
+	cursor.clearSelection();
+	return !cursor.movePosition(QTextCursor::Up);
+}
+
+void Handler::startSelection() {
+	if (!_selecting && _messages.start()) {
+		_selecting = true;
+		updateCursorWidth();
+	}
+}
+
+void Handler::finishSelection() {
+	if (!base::take(_selecting)) {
+		return;
+	} else if (_messages.finish) {
+		_messages.finish();
+	}
+	updateCursorWidth();
+}
+
+bool Handler::selectionKey(not_null<QKeyEvent*> e) {
+	const auto press = (e->type() == QEvent::KeyPress);
+	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+	const auto command = selectionCommand(e);
+	const auto text = e->text();
+	const auto latin = [&] {
+		const auto index = (text.size() == 1)
+			? kCyrillic.indexOf(text[0])
+			: -1;
+		return (index < 0) ? text : QString(kLatin[index]);
+	}();
+	const auto leave = (e->key() == Qt::Key_Escape)
+		|| (latin == u"i"_q && !(mods & ~Qt::ShiftModifier));
+	if (!command
+		&& !leave
+		&& ((mods & ~Qt::ShiftModifier) || text.isEmpty())) {
+		return false;
+	}
+	e->accept();
+	if (!press) {
+		return true;
+	} else if (command) {
+		runSelection(*command);
+	} else if (leave) {
+		finishSelection();
+		if (latin == u"i"_q) {
+			handleInput(u"i"_q);
+		}
+	}
+	return true;
+}
+
+std::optional<VimMessageCommand> Handler::selectionCommand(
+		not_null<QKeyEvent*> e) const {
+	using Command = VimMessageCommand;
+	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+	if (const auto pages = pageStep(e); pages != 0.) {
+		return (pages == -0.5)
+			? Command::HalfPageUp
+			: (pages == 0.5)
+			? Command::HalfPageDown
+			: (pages < 0.)
+			? Command::PageUp
+			: Command::PageDown;
+	} else if (mods & ~Qt::ShiftModifier) {
+		return std::nullopt;
+	}
+	switch (e->key()) {
+	case Qt::Key_Up: return Command::Up;
+	case Qt::Key_Down: return Command::Down;
+	case Qt::Key_Return:
+	case Qt::Key_Enter: return Command::Open;
+	}
+	const auto text = e->text();
+	if (text.size() != 1) {
+		return std::nullopt;
+	}
+	const auto index = kCyrillic.indexOf(text[0]);
+	switch ((index < 0 ? text[0] : kLatin[index]).unicode()) {
+	case 'j': return Command::Down;
+	case 'k': return Command::Up;
+	case 'r': return Command::Reply;
+	case 'o': return Command::Open;
+	case '-': return Command::React;
+	case 'R': return Command::Menu;
+	}
+	return std::nullopt;
+}
+
+void Handler::runSelection(VimMessageCommand command) {
+	if (!_messages.command(command)) {
+		finishSelection();
+	} else if (command == VimMessageCommand::Reply) {
+		finishSelection();
+		handleInput(u"A"_q);
+	}
 }
 
 bool Handler::routeToVim(not_null<QKeyEvent*> e) {
@@ -295,6 +434,11 @@ void Handler::enterInsertIfEmpty() {
 }
 
 void Handler::updateCursorWidth() {
+	if (_selecting) {
+		_editor->setExtraSelections({});
+		_editor->setCursorWidth(0);
+		return;
+	}
 	auto cursor = _editor->textCursor();
 	cursor.clearSelection();
 	if (!_editor->overwriteMode() || cursor.atBlockEnd()) {
@@ -375,6 +519,27 @@ void InitVimMode(not_null<Ui::InputField*> field) {
 	QGuiApplication::styleHints()->setCursorFlashTime(0);
 	const auto handler = new Handler(field);
 	SetupIndicator(field, handler->statusValue());
+}
+
+void SetVimMessageSelection(
+		not_null<Ui::InputField*> field,
+		VimMessageSelection selection) {
+	const auto editor = field->rawTextEdit();
+	if (const auto handler = editor->findChild<FakeVimHandler*>(
+			QString(),
+			Qt::FindDirectChildrenOnly)) {
+		static_cast<Handler*>(handler)->setMessageSelection(
+			std::move(selection));
+	}
+}
+
+void FinishVimMessageSelection(not_null<Ui::InputField*> field) {
+	const auto editor = field->rawTextEdit();
+	if (const auto handler = editor->findChild<FakeVimHandler*>(
+			QString(),
+			Qt::FindDirectChildrenOnly)) {
+		static_cast<Handler*>(handler)->finishSelection();
+	}
 }
 
 } // namespace ChatHelpers

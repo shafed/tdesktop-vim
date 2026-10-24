@@ -75,6 +75,7 @@ class ChatStyle;
 class ElasticScroll;
 class PopupMenu;
 struct ChatPaintContext;
+struct ChatPaintHighlight;
 class PathShiftGradient;
 struct PeerUserpicView;
 } // namespace Ui
@@ -83,6 +84,10 @@ namespace Dialogs::Ui {
 using namespace ::Ui;
 class VideoUserpic;
 } // namespace Dialogs::Ui
+
+namespace ChatHelpers {
+enum class VimMessageCommand;
+} // namespace ChatHelpers
 
 class HistoryInner;
 class HistoryMainElementDelegate;
@@ -293,6 +298,10 @@ public:
 	[[nodiscard]] auto sendIntroSticker() const
 		-> rpl::producer<not_null<DocumentData*>>;
 
+	bool vimSelectLast();
+	bool vimMessageCommand(ChatHelpers::VimMessageCommand command);
+	void vimFinishSelection();
+
 	[[nodiscard]] static auto DelegateMixin()
 	-> std::unique_ptr<HistoryMainElementDelegateMixin>;
 
@@ -322,6 +331,14 @@ private:
 		int barIndex) const;
 	void toggleMessageSelection();
 	void playPauseFocusedMedia();
+	[[nodiscard]] std::vector<Element*> vimElements() const;
+	[[nodiscard]] Ui::ChatPaintHighlight itemHighlight(
+		not_null<const HistoryItem*> item) const;
+	void vimSelect(not_null<Element*> view);
+	void vimScrollTo(not_null<Element*> view);
+	void vimScrollPage(not_null<Element*> view, float64 pages);
+	void vimOpen(not_null<HistoryItem*> item);
+	void vimShowContextMenu(not_null<Element*> view);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);
 	void announceAccessibilityFocus(int index);
 	void checkAnnounceFirstMessages();
@@ -575,6 +592,7 @@ private:
 	int _accessibilityFocusedIndex = -1;
 	HistoryItem *_accessibilityFocusedItem = nullptr;
 	HistoryItem *_accessibilitySelectionAnchor = nullptr;
+	HistoryItem *_vimSelectedItem = nullptr;
 	bool _announceFirstMessages = false;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,
