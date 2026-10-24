@@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/bot_keyboard.h"
 #include "chat_helpers/message_field.h"
 #include "chat_helpers/tabbed_selector.h"
+#include "chat_helpers/vim_mode.h"
 #include "boxes/delete_messages_box.h"
 #include "boxes/send_files_box.h"
 #include "boxes/premium_limits_box.h"
@@ -1566,6 +1567,17 @@ void ChatWidget::setupComposeControls() {
 		.sendDisabledBySlowmode = SendDisabledBySlowmode(_peer),
 		.writeRestriction = std::move(writeRestriction),
 		.canSendTexts = std::move(canSendTexts),
+	});
+	_composeControls->setVimMessageSelection({
+		.start = [=] { return _inner && _inner->vimSelectLast(); },
+		.command = [=](ChatHelpers::VimMessageCommand command) {
+			return _inner && _inner->vimMessageCommand(command);
+		},
+		.finish = [=] {
+			if (_inner) {
+				_inner->vimFinishSelection();
+			}
+		},
 	});
 
 	_composeControls->height(

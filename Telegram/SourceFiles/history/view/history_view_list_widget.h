@@ -31,6 +31,10 @@ namespace Main {
 class Session;
 } // namespace Main
 
+namespace ChatHelpers {
+enum class VimMessageCommand;
+} // namespace ChatHelpers
+
 namespace Ui {
 class Show;
 class PopupMenu;
@@ -38,6 +42,7 @@ class ChatTheme;
 class ElasticScroll;
 struct ChatPaintContext;
 struct ChatPaintContextArgs;
+struct ChatPaintHighlight;
 enum class TouchScrollState;
 struct PeerUserpicView;
 class MessageSendingAnimationController;
@@ -479,6 +484,10 @@ public:
 		const TextState &replyState) const;
 	void toggleFavoriteReaction(not_null<Element*> view) const;
 
+	bool vimSelectLast();
+	bool vimMessageCommand(ChatHelpers::VimMessageCommand command);
+	void vimFinishSelection();
+
 
 	[[nodiscard]] auto scrollKeyEvents() const
 		-> rpl::producer<not_null<QKeyEvent*>>;
@@ -627,6 +636,14 @@ private:
 		int barIndex) const;
 	void toggleMessageSelection();
 	void playPauseFocusedMedia();
+	[[nodiscard]] std::vector<Element*> vimElements() const;
+	[[nodiscard]] Ui::ChatPaintHighlight itemHighlight(
+		not_null<const HistoryItem*> item) const;
+	void vimSelect(not_null<Element*> view);
+	void vimScrollTo(not_null<Element*> view);
+	void vimScrollPage(not_null<Element*> view, float64 pages);
+	void vimOpen(not_null<HistoryItem*> item);
+	void vimShowContextMenu(not_null<Element*> view);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);
 	void announceAccessibilityFocus(int index);
 	void checkAnnounceFirstMessages();
@@ -1050,6 +1067,7 @@ private:
 	bool _announceFirstMessages = false;
 	HistoryItem *_accessibilityFocusedItem = nullptr;
 	HistoryItem *_accessibilitySelectionAnchor = nullptr;
+	HistoryItem *_vimSelectedItem = nullptr;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,
 		quintptr> _accessibilityIdentities;
