@@ -40,6 +40,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat_helpers.h"
 #include "styles/style_chat.h"
 
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QTextEdit>
+
 namespace HistoryView::Reactions {
 namespace {
 
@@ -826,6 +829,10 @@ void Selector::finishExpand() {
 	}
 	_scroll->show();
 	_list->afterShown();
+	if (_keyboard) {
+		_list->keyboardFocus(false);
+		_list->keyboardMove(0, 0);
+	}
 	_show->session().api().updateCustomEmoji();
 }
 
@@ -964,6 +971,18 @@ void Selector::keyboardClear() {
 		_keyboardIndex = -1;
 		setSelected(-1);
 	}
+}
+
+void Selector::keyboardEnable() {
+	_keyboard = true;
+}
+
+bool Selector::keyboardExpanded() const {
+	return _expandScheduled;
+}
+
+ChatHelpers::EmojiListWidget *Selector::keyboardList() const {
+	return _expandFinished ? _list : nullptr;
 }
 
 void Selector::keyboardChoose() {
@@ -1493,6 +1512,8 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
 			const auto key = static_cast<QKeyEvent*>(e);
 			if (key->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier)) {
 				return false;
+			} else if (_selector && _selector->keyboardExpanded()) {
+				return listKey(key);
 			}
 			const auto text = key->text();
 			const auto is = [&](QChar latin, QChar cyrillic) {
@@ -1533,6 +1554,60 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
 		}
 
 	private:
+		bool listKey(not_null<QKeyEvent*> e) {
+			const auto press = (e->type() == QEvent::KeyPress);
+			const auto code = e->key();
+			const auto enter = (code == Qt::Key_Return)
+				|| (code == Qt::Key_Enter);
+			const auto list = _selector->keyboardList();
+			if (qobject_cast<QTextEdit*>(QApplication::focusWidget())) {
+				if (code != Qt::Key_Escape && !enter) {
+					return false;
+				} else if (press && list) {
+					list->keyboardFocus(false);
+					list->keyboardMove(0, 0);
+				}
+				e->accept();
+				return true;
+			}
+			const auto text = e->text();
+			const auto is = [&](QChar latin, QChar cyrillic) {
+				return (text == latin) || (text == cyrillic);
+			};
+			const auto columns = (is('h', u'р') || code == Qt::Key_Left)
+				? -1
+				: (is('l', u'д') || code == Qt::Key_Right)
+				? 1
+				: 0;
+			const auto rows = (is('k', u'л') || code == Qt::Key_Up)
+				? -1
+				: (is('j', u'о') || code == Qt::Key_Down)
+				? 1
+				: 0;
+			const auto choose = enter || (code == Qt::Key_Space);
+			const auto search = is('/', '.') || is('i', u'ш');
+			const auto close = (code == Qt::Key_Escape);
+			if (!columns
+				&& !rows
+				&& !choose
+				&& !search
+				&& !close
+				&& text.isEmpty()) {
+				return false;
+			} else if (!press) {
+				e->accept();
+			} else if (close) {
+				_menu->hideMenu();
+			} else if (list && (columns || rows)) {
+				list->keyboardMove(columns, rows);
+			} else if (list && choose) {
+				list->keyboardChoose();
+			} else if (list && search) {
+				list->keyboardFocus(true);
+			}
+			return true;
+		}
+
 		const not_null<Ui::PopupMenu*> _menu;
 		const QPointer<Selector> _selector;
 
@@ -1544,8 +1619,11 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
 		}
 	}
 	new Filter(menu, selector);
-	if (focusStrip && selector) {
-		selector->keyboardMove(0);
+	if (selector) {
+		selector->keyboardEnable();
+		if (focusStrip) {
+			selector->keyboardMove(0);
+		}
 	}
 }
 

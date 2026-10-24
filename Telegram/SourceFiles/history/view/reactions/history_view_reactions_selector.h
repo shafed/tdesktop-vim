@@ -120,6 +120,9 @@ public:
 	void keyboardMove(int delta);
 	void keyboardClear();
 	void keyboardChoose();
+	void keyboardEnable();
+	[[nodiscard]] bool keyboardExpanded() const;
+	[[nodiscard]] ChatHelpers::EmojiListWidget *keyboardList() const;
 
 	void updateShowState(
 		float64 progress,
@@ -239,6 +242,7 @@ private:
 	int _skipy = 0;
 	int _pressed = -1;
 	int _keyboardIndex = -1;
+	bool _keyboard = false;
 	crl::time _shownAt = 0;
 	bool _useTransparency = false;
 	bool _appearing = false;
