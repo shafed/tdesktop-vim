@@ -2583,6 +2583,23 @@ void EmojiListWidget::paint(
 							p,
 							QRect(tl, st::emojiPanArea));
 					}
+					if (!_grabbingChosen
+						&& _keyboardSelected
+						&& state == *_keyboardSelected) {
+						auto tl = w;
+						if (rtl()) {
+							tl.setX(width() - tl.x() - st::emojiPanArea.width());
+						}
+						const auto line = st::lineWidth * 2;
+						auto hq = PainterHighQualityEnabler(p);
+						p.setPen(QPen(st::windowBgActive, line));
+						p.setBrush(Qt::NoBrush);
+						p.drawRoundedRect(
+							QRectF(QRect(tl, st::emojiPanArea)).marginsRemoved(
+								{ line / 2., line / 2., line / 2., line / 2. }),
+							st::emojiPanRadius,
+							st::emojiPanRadius);
+					}
 					if (_searchMode && info.section == 0) {
 						drawRecent(p, context, w, _searchResults[index]);
 					} else if (_searchMode && info.section > 0) {
@@ -3071,7 +3088,7 @@ void EmojiListWidget::keyboardMove(int columns, int rows) {
 	if (shown.empty()) {
 		return;
 	}
-	const auto over = std::get_if<OverEmoji>(&_selected);
+	const auto over = keyboardOver();
 	const auto i = over
 		? ranges::find(shown, over->section, &Shown::section)
 		: end(shown);
@@ -3104,8 +3121,7 @@ void EmojiListWidget::keyboardMove(int columns, int rows) {
 			.index = std::min(index, shown[at].count - 1),
 		};
 	}
-	_keyboardCursor = QCursor::pos();
-	setSelected(result);
+	keyboardSelect(result);
 	ensureVisible(result);
 }
 
@@ -3120,7 +3136,7 @@ void EmojiListWidget::keyboardJumpSection(int delta) {
 	if (shown.empty()) {
 		return;
 	}
-	const auto over = std::get_if<OverEmoji>(&_selected);
+	const auto over = keyboardOver();
 	const auto i = over ? ranges::find(shown, over->section) : end(shown);
 	const auto at = (i == end(shown))
 		? 0
@@ -3128,8 +3144,7 @@ void EmojiListWidget::keyboardJumpSection(int delta) {
 			int(i - begin(shown)) + delta,
 			0,
 			int(shown.size()) - 1);
-	_keyboardCursor = QCursor::pos();
-	setSelected(OverEmoji{ .section = shown[at] });
+	keyboardSelect(OverEmoji{ .section = shown[at] });
 	scrollTo(shown[at] ? sectionInfo(shown[at]).top : 0);
 }
 
@@ -3161,9 +3176,22 @@ void EmojiListWidget::ensureVisible(OverEmoji over) {
 }
 
 void EmojiListWidget::keyboardChoose() {
-	if (const auto over = std::get_if<OverEmoji>(&_selected)) {
+	if (const auto over = keyboardOver()) {
 		activateEmoji(*over);
 	}
+}
+
+auto EmojiListWidget::keyboardOver() const -> const OverEmoji* {
+	return _keyboardSelected
+		? &*_keyboardSelected
+		: std::get_if<OverEmoji>(&_selected);
+}
+
+void EmojiListWidget::keyboardSelect(OverEmoji over) {
+	_keyboardCursor = QCursor::pos();
+	_keyboardSelected = over;
+	setSelected(over);
+	update();
 }
 
 void EmojiListWidget::keyboardFocus(bool search) {
@@ -3551,6 +3579,9 @@ void EmojiListWidget::mouseMoveEvent(QMouseEvent *e) {
 		return;
 	}
 	_keyboardCursor = std::nullopt;
+	if (base::take(_keyboardSelected)) {
+		update();
+	}
 	_lastMousePos = e->globalPos();
 	if (std::get_if<OverSearchShortcut>(&_pressed)
 		&& _searchShortcutsScrollMax > 0) {
