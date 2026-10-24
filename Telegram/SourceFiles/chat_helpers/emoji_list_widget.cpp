@@ -3181,7 +3181,7 @@ void EmojiListWidget::keyboardChoose() {
 	}
 }
 
-auto EmojiListWidget::keyboardOver() const -> const OverEmoji* {
+const EmojiListWidget::OverEmoji *EmojiListWidget::keyboardOver() const {
 	return _keyboardSelected
 		? &*_keyboardSelected
 		: std::get_if<OverEmoji>(&_selected);

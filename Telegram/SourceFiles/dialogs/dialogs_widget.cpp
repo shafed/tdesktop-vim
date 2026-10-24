@@ -4804,6 +4804,7 @@ bool Widget::processVimKey(not_null<QKeyEvent*> e) {
 	case Action::Choose: submit(); break;
 	case Action::Back: escape(); break;
 	case Action::Search: _search->setFocus(); break;
+	case Action::FocusChat: controller()->content()->vimFocusChat(); break;
 	}
 	return true;
 }

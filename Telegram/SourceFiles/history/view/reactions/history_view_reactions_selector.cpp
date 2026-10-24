@@ -1576,11 +1576,18 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 				: (code == Qt::Key_D || code == 0x0412)
 				? 0.5
 				: 0.;
+			const auto sets = (code == Qt::Key_H || code == 0x0420)
+				? -1
+				: (code == Qt::Key_L || code == 0x0414)
+				? 1
+				: 0;
 			const auto list = _selector->keyboardList();
-			if (!pages
+			if ((!pages && !sets)
 				|| !list
 				|| qobject_cast<QTextEdit*>(QApplication::focusWidget())) {
 				return false;
+			} else if (e->type() == QEvent::KeyPress && sets) {
+				list->keyboardJumpSection(sets);
 			} else if (e->type() == QEvent::KeyPress) {
 				list->keyboardPage(pages);
 			}
@@ -1618,13 +1625,11 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 				: (is('j', u'о') || code == Qt::Key_Down)
 				? 1
 				: 0;
-			const auto sets = is('[', u'х') ? -1 : is(']', u'ъ') ? 1 : 0;
 			const auto choose = enter || (code == Qt::Key_Space);
 			const auto search = is('/', '.') || is('i', u'ш');
 			const auto close = (code == Qt::Key_Escape);
 			if (!columns
 				&& !rows
-				&& !sets
 				&& !choose
 				&& !search
 				&& !close
@@ -1636,8 +1641,6 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 				_menu->hideMenu();
 			} else if (list && (columns || rows)) {
 				list->keyboardMove(columns, rows);
-			} else if (list && sets) {
-				list->keyboardJumpSection(sets);
 			} else if (list && choose) {
 				list->keyboardChoose();
 			} else if (list && search) {

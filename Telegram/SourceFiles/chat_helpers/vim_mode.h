@@ -54,6 +54,7 @@ struct VimMessageSelection {
 	Fn<void()> finish;
 	Fn<bool()> showHints;
 	Fn<bool(QChar key)> hintKey;
+	Fn<bool()> focusChats;
 };
 
 enum class VimListAction {
@@ -68,6 +69,7 @@ enum class VimListAction {
 	Choose,
 	Back,
 	Search,
+	FocusChat,
 };
 
 class VimListKeys final {

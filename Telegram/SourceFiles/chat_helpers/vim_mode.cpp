@@ -87,6 +87,15 @@ const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
 		QStandardPaths::GenericConfigLocation) + u"/telegram-vim/vimrc"_q;
 }
 
+[[nodiscard]] bool IsControl(
+		not_null<QKeyEvent*> e,
+		Qt::Key latin,
+		int cyrillic) {
+	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+	return (mods == Qt::ControlModifier)
+		&& (e->key() == latin || e->key() == cyrillic);
+}
+
 [[nodiscard]] bool IsEnter(int key) {
 	return (key == Qt::Key_Return) || (key == Qt::Key_Enter);
 }
@@ -214,6 +223,14 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 		const auto key = static_cast<QKeyEvent*>(e);
 		if (_hinting) {
 			return hintKey(key);
+		} else if ((_selecting || (!_insert && !_commandLine))
+			&& _messages.focusChats
+			&& IsControl(key, Qt::Key_H, 0x0420)) {
+			if (type == QEvent::KeyPress && _messages.focusChats()) {
+				finishSelection();
+			}
+			e->accept();
+			return true;
 		} else if (_selecting) {
 			return selectionKey(key);
 		}
@@ -494,7 +511,8 @@ bool Handler::routeToVim(not_null<QKeyEvent*> e) {
 
 float64 Handler::pageStep(not_null<QKeyEvent*> e) const {
 	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
-	if (_insert || _commandLine || mods != Qt::ControlModifier) {
+	if ((!_selecting && (_insert || _commandLine))
+		|| mods != Qt::ControlModifier) {
 		return 0.;
 	}
 	switch (e->key()) {
@@ -558,7 +576,7 @@ std::unique_ptr<QKeyEvent> Handler::latinized(
 }
 
 void Handler::enterInsertIfEmpty() {
-	if (!_insert && !_commandLine && _field->empty()) {
+	if (!_selecting && !_insert && !_commandLine && _field->empty()) {
 		handleInput(u"<Esc>i"_q);
 	}
 }
@@ -659,6 +677,8 @@ VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 		case Qt::Key_B:
 		case 0x0413:
 		case 0x0418: return Action::PageUp;
+		case Qt::Key_L:
+		case 0x0414: return Action::FocusChat;
 		}
 		return Action::None;
 	} else if (mods & ~Qt::ShiftModifier) {

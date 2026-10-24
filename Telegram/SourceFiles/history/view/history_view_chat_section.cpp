@@ -87,6 +87,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/click_handler_types.h"
 #include "core/mime_type.h"
 #include "main/main_session.h"
+#include "mainwidget.h"
 #include "main/main_session_settings.h"
 #include "media/player/media_player_instance.h"
 #include "menu/menu_timecode_action.h"
@@ -1582,6 +1583,9 @@ void ChatWidget::setupComposeControls() {
 		},
 		.showHints = [=] { return _inner && _inner->vimShowHints(); },
 		.hintKey = [=](QChar key) { return _inner && _inner->vimHintKey(key); },
+		.focusChats = [=] {
+			return controller()->content()->vimFocusChats();
+		},
 	});
 	_inner->setVimEnterSelection([=] {
 		return _composeControls->enterVimMessageSelection();

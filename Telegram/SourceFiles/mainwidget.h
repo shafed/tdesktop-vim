@@ -190,6 +190,8 @@ public:
 	Image *newBackgroundThumb();
 
 	void setInnerFocus();
+	bool vimFocusChats();
+	bool vimFocusChat();
 
 	bool contentOverlapped(const QRect &globalRect);
 

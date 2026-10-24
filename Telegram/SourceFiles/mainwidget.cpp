@@ -1313,6 +1313,25 @@ Image *MainWidget::newBackgroundThumb() {
 		: nullptr;
 }
 
+bool MainWidget::vimFocusChats() {
+	if (!_dialogs || _dialogs->isHidden()) {
+		return false;
+	}
+	_dialogs->setInnerFocus(true);
+	return true;
+}
+
+bool MainWidget::vimFocusChat() {
+	if (_mainSection && !_mainSection->isHidden()) {
+		_mainSection->setInnerFocus();
+	} else if (_history->peer() && !_history->isHidden()) {
+		_history->setInnerFocus();
+	} else {
+		return false;
+	}
+	return true;
+}
+
 void MainWidget::setInnerFocus() {
 	const auto setTo = [&](auto &&widget) {
 		if (widget->isHidden()) {

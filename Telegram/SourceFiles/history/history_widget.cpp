@@ -190,6 +190,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/item_text_options.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "mainwidget.h"
 #include "main/main_session_settings.h"
 #include "main/session/send_as_peers.h"
 #include "webrtc/webrtc_environment.h"
@@ -583,6 +584,9 @@ HistoryWidget::HistoryWidget(
 		},
 		.showHints = [=] { return _list && _list->vimShowHints(); },
 		.hintKey = [=](QChar key) { return _list && _list->vimHintKey(key); },
+		.focusChats = [=] {
+			return controller->content()->vimFocusChats();
+		},
 	});
 
 	setupFastButtonMode();

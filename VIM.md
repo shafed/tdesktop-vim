@@ -16,6 +16,7 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 | `Ctrl+U` / `Ctrl+D`   | scroll the chat half a page up / down                   |
 | `Ctrl+B` / `Ctrl+F`   | scroll the chat a page up / down                        |
 | `/`                   | search in the chat                                      |
+| `Ctrl+H`              | go to the chat list, the chat stays open                |
 | `gx`                  | letters at the visible links, mentions and hashtags;    |
 |                       | type one to open it, `Esc` cancels                      |
 | `k` on the first line | enter message selection on the last message on screen   |
@@ -42,7 +43,7 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `s`                 | toggle the favourite reaction                                                  |
 | `S`                 | full reactions panel: `hjkl` move, `Enter` sets, `/` or `i` search,            |
 |                     | `Esc` in the search returns to the panel, else closes,                         |
-|                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `[` / `]` previous / next set       |
+|                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `Ctrl+H` / `Ctrl+L` previous / next set |
 | `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
 | `gx`                | letters at the visible links, mentions and hashtags; type one to open it       |
 | `yy`                | copy the text                                                                  |
@@ -54,18 +55,21 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `v`                 | add to / remove from the multi-selection; `f`, `dd`, `yy` then act on it       |
 | `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x             |
 | `=`                 | reset the playback speed to 1x                                                 |
+| `Ctrl+H`            | go to the chat list, the chat stays open                                       |
 | `Esc`               | back to the field in Normal                                                    |
 | `i`                 | back to the field in Insert                                                    |
 
 ## Chat list
 
-Focus is in the list after a chat is closed (`Esc` in idle Normal).
+Focus is in the list after a chat is closed (`Esc` in idle Normal) or after
+`Ctrl+H` in the chat.
 
 | Key                 | Action                                                                    |
 | ------------------- | ------------------------------------------------------------------------- |
 | `j` / `k`           | next / previous chat                                                      |
 | `gg` / `G`          | first / last chat                                                         |
 | `Ctrl+D` / `Ctrl+U` | a page down / up                                                          |
+| `Ctrl+L`            | back to the open chat's message field                                     |
 | `l`, `o`, `Enter`   | open the chat                                                             |
 | `h`                 | back: close the folder / forum                                            |
 | `/`, `i`            | search; `Esc` returns to the list keeping the results, `Esc` again clears |
