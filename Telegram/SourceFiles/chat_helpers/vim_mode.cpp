@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QStyleHints>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QTextEdit>
 
 namespace ChatHelpers {
@@ -541,6 +542,120 @@ void SetupIndicator(
 }
 
 } // namespace
+
+VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
+	using Action = VimListAction;
+	const auto pendingG = std::exchange(_pendingG, false);
+	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+	if (mods == Qt::ControlModifier) {
+		switch (e->key()) {
+		case Qt::Key_D:
+		case Qt::Key_F:
+		case 0x0412:
+		case 0x0410: return Action::PageDown;
+		case Qt::Key_U:
+		case Qt::Key_B:
+		case 0x0413:
+		case 0x0418: return Action::PageUp;
+		}
+		return Action::None;
+	} else if (mods & ~Qt::ShiftModifier) {
+		return Action::None;
+	}
+	const auto text = e->text();
+	if (text.size() != 1 || !text[0].isPrint()) {
+		return Action::None;
+	}
+	const auto index = kCyrillic.indexOf(text[0]);
+	switch ((index < 0 ? text[0] : kLatin[index]).unicode()) {
+	case 'j': return Action::Down;
+	case 'k': return Action::Up;
+	case 'G': return Action::Bottom;
+	case 'g':
+		_pendingG = !pendingG;
+		return pendingG ? Action::Top : Action::Swallow;
+	case 'l':
+	case 'o': return Action::Choose;
+	case 'h': return Action::Back;
+	case 'i':
+	case '/': return Action::Search;
+	}
+	return Action::Swallow;
+}
+
+void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list) {
+	class Filter final : public QObject {
+	public:
+		Filter(not_null<QWidget*> owner, VimSearchList list)
+		: QObject(owner.get())
+		, _list(std::move(list)) {
+			QCoreApplication::instance()->installEventFilter(this);
+		}
+
+		bool eventFilter(QObject *o, QEvent *e) override {
+			const auto type = e->type();
+			const auto widget = qobject_cast<QWidget*>(o);
+			if ((type != QEvent::KeyPress
+					&& type != QEvent::ShortcutOverride
+					&& type != QEvent::FocusIn)
+				|| !widget
+				|| !_list.isSearchField(widget)) {
+				return false;
+			} else if (type == QEvent::FocusIn) {
+				updateCaret(widget);
+				return false;
+			} else if (widget != QApplication::focusWidget()) {
+				return false;
+			}
+			const auto key = static_cast<QKeyEvent*>(e);
+			if (_insert) {
+				if (key->key() != Qt::Key_Escape) {
+					return false;
+				} else if (type == QEvent::KeyPress) {
+					_insert = false;
+					updateCaret(widget);
+				}
+				e->accept();
+				return true;
+			}
+			const auto code = key->key();
+			if (code == Qt::Key_Escape || IsEnter(code)) {
+				return false;
+			} else if (type == QEvent::ShortcutOverride) {
+				const auto plain = !(key->modifiers()
+					& ~(Qt::ShiftModifier | Qt::KeypadModifier));
+				if (plain && !key->text().isEmpty()) {
+					e->accept();
+					return true;
+				}
+				return false;
+			}
+			const auto action = _keys.process(key);
+			if (action == VimListAction::None) {
+				return false;
+			} else if (action == VimListAction::Search) {
+				_insert = true;
+				updateCaret(widget);
+			} else if (action != VimListAction::Swallow) {
+				_list.act(action);
+			}
+			return true;
+		}
+
+	private:
+		void updateCaret(not_null<QWidget*> widget) {
+			if (const auto edit = qobject_cast<QTextEdit*>(widget.get())) {
+				edit->setCursorWidth(_insert ? 1 : 0);
+			}
+		}
+
+		const VimSearchList _list;
+		VimListKeys _keys;
+		bool _insert = false;
+
+	};
+	new Filter(owner, std::move(list));
+}
 
 void InitVimMode(not_null<Ui::InputField*> field) {
 	QGuiApplication::styleHints()->setCursorFlashTime(0);

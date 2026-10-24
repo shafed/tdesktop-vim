@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/userpic_view.h"
 #include "mtproto/sender.h"
 #include "api/api_single_message_search.h"
+#include "chat_helpers/vim_mode.h"
 
 class ChannelData;
 
@@ -158,6 +159,7 @@ protected:
 	void dropEvent(QDropEvent *e) override;
 	void resizeEvent(QResizeEvent *e) override;
 	void keyPressEvent(QKeyEvent *e) override;
+	bool processVimKey(not_null<QKeyEvent*> e);
 	void inputMethodEvent(QInputMethodEvent *e) override;
 	void paintEvent(QPaintEvent *e) override;
 
@@ -416,6 +418,7 @@ private:
 	int _aboveScrollAdded = 0;
 	bool _storiesExplicitExpand = false;
 	bool _postponeProcessSearchFocusChange = false;
+	ChatHelpers::VimListKeys _vimKeys;
 
 	base::Timer _searchTimer;
 

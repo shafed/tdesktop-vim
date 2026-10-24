@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
+class QKeyEvent;
+class QWidget;
+
 namespace Ui {
 class InputField;
 } // namespace Ui
@@ -47,7 +50,36 @@ struct VimMessageSelection {
 	Fn<void()> finish;
 };
 
+enum class VimListAction {
+	None,
+	Swallow,
+	Down,
+	Up,
+	PageDown,
+	PageUp,
+	Top,
+	Bottom,
+	Choose,
+	Back,
+	Search,
+};
+
+class VimListKeys final {
+public:
+	[[nodiscard]] VimListAction process(not_null<QKeyEvent*> e);
+
+private:
+	bool _pendingG = false;
+
+};
+
+struct VimSearchList {
+	Fn<bool(not_null<QWidget*>)> isSearchField;
+	Fn<void(VimListAction)> act;
+};
+
 void InitVimMode(not_null<Ui::InputField*> field);
+void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list);
 void SetVimMessageSelection(
 	not_null<Ui::InputField*> field,
 	VimMessageSelection selection);

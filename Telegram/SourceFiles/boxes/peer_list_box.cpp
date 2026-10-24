@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
 #include "lang/lang_keys.h"
+#include "chat_helpers/vim_mode.h"
 #include "storage/file_download.h"
 #include "data/data_peer_values.h"
 #include "data/data_channel.h"
@@ -243,6 +244,31 @@ void PeerListBox::keyPressEvent(QKeyEvent *e) {
 	} else {
 		BoxContent::keyPressEvent(e);
 	}
+}
+
+void PeerListBox::setupVimKeys() {
+	using Action = ChatHelpers::VimListAction;
+	ChatHelpers::InitVimSearchList(this, {
+		.isSearchField = [=](not_null<QWidget*> widget) {
+			return _select && _select->isAncestorOf(widget);
+		},
+		.act = [=](Action action) {
+			constexpr auto kAll = 1 << 20;
+			switch (action) {
+			case Action::Down: content()->selectSkip(1); break;
+			case Action::Up: content()->selectSkip(-1); break;
+			case Action::PageDown: content()->selectSkipPage(height(), 1); break;
+			case Action::PageUp: content()->selectSkipPage(height(), -1); break;
+			case Action::Top:
+				content()->selectSkip(-kAll);
+				content()->selectSkip(1);
+				break;
+			case Action::Bottom: content()->selectSkip(kAll); break;
+			case Action::Choose: content()->submitted(); break;
+			default: break;
+			}
+		},
+	});
 }
 
 void PeerListBox::searchQueryChanged(const QString &query) {

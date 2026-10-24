@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_widget.h"
 
 #include "base/call_delayed.h"
+#include "base/event_filter.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/options.h"
 #include "dialogs/ui/chat_search_in.h"
@@ -629,6 +630,19 @@ Widget::Widget(
 
 	_search->submits(
 	) | rpl::on_next([=] { submit(); }, _search->lifetime());
+
+	base::install_event_filter(_search->rawTextEdit(), [=](not_null<QEvent*> e) {
+		const auto type = e->type();
+		if ((type != QEvent::KeyPress && type != QEvent::ShortcutOverride)
+			|| static_cast<QKeyEvent*>(e.get())->key() != Qt::Key_Escape
+			|| _search->getLastText().isEmpty()) {
+			return base::EventFilterResult::Continue;
+		} else if (type == QEvent::KeyPress) {
+			setFocus();
+		}
+		e->accept();
+		return base::EventFilterResult::Cancel;
+	});
 
 	_search->setMimeDataHook([=](
 			not_null<const QMimeData*> data,
@@ -4769,8 +4783,35 @@ RowDescriptor Widget::resolveChatPrevious(RowDescriptor from) const {
 	return _inner->resolveChatPrevious(from);
 }
 
+bool Widget::processVimKey(not_null<QKeyEvent*> e) {
+	using Action = ChatHelpers::VimListAction;
+	if (_searchHasFocus) {
+		return false;
+	}
+	const auto dispatch = [&](int key) {
+		auto event = QKeyEvent(QEvent::KeyPress, key, Qt::NoModifier);
+		_inner->processKeyDispatch(&event);
+	};
+	switch (_vimKeys.process(e)) {
+	case Action::None: return false;
+	case Action::Swallow: break;
+	case Action::Down: dispatch(Qt::Key_Down); break;
+	case Action::Up: dispatch(Qt::Key_Up); break;
+	case Action::PageDown: dispatch(Qt::Key_PageDown); break;
+	case Action::PageUp: dispatch(Qt::Key_PageUp); break;
+	case Action::Top: dispatch(Qt::Key_Home); break;
+	case Action::Bottom: dispatch(Qt::Key_End); break;
+	case Action::Choose: submit(); break;
+	case Action::Back: escape(); break;
+	case Action::Search: _search->setFocus(); break;
+	}
+	return true;
+}
+
 void Widget::keyPressEvent(QKeyEvent *e) {
-	if (e->key() == Qt::Key_Escape) {
+	if (processVimKey(e)) {
+		return;
+	} else if (e->key() == Qt::Key_Escape) {
 		escape();
 		//if (_openedForum) {
 		//	controller()->closeForum();
