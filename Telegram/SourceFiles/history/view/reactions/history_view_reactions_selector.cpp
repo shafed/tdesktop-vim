@@ -977,6 +977,12 @@ void Selector::keyboardEnable() {
 	_keyboard = true;
 }
 
+void Selector::keyboardExpand() {
+	if (_strip) {
+		expand();
+	}
+}
+
 bool Selector::keyboardExpanded() const {
 	return _expandScheduled;
 }
@@ -1494,7 +1500,7 @@ auto AttachSelectorToMenu(
 	return selector;
 }
 
-void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
+void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 	class Filter final : public QObject {
 	public:
 		Filter(not_null<Ui::PopupMenu*> menu, Selector *selector)
@@ -1653,8 +1659,8 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
 	new Filter(menu, selector);
 	if (selector) {
 		selector->keyboardEnable();
-		if (focusStrip) {
-			selector->keyboardMove(0);
+		if (expand) {
+			selector->keyboardExpand();
 		}
 	}
 }

@@ -3968,7 +3968,18 @@ bool ListWidget::vimSelectLast() {
 	if (elements.empty()) {
 		return false;
 	}
-	vimSelect(elements.back());
+	const auto visible = _visibleBottom - _visibleTop;
+	auto target = elements.back();
+	for (const auto element : elements) {
+		const auto top = itemTop(element);
+		const auto shown = std::min(element->height(), visible);
+		if (top >= 0 && top + shown / 2 < _visibleBottom) {
+			target = element;
+		} else if (top >= _visibleBottom) {
+			break;
+		}
+	}
+	vimSelect(target);
 	return true;
 }
 

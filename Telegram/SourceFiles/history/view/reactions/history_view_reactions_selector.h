@@ -121,6 +121,7 @@ public:
 	void keyboardClear();
 	void keyboardChoose();
 	void keyboardEnable();
+	void keyboardExpand();
 	[[nodiscard]] bool keyboardExpanded() const;
 	[[nodiscard]] ChatHelpers::EmojiListWidget *keyboardList() const;
 
@@ -287,6 +288,6 @@ AttachSelectorResult AttachSelectorToMenu(
 [[nodiscard]] TextWithEntities ItemReactionsAbout(
 	not_null<HistoryItem*> item);
 
-void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip);
+void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand);
 
 } // namespace HistoryView::Reactions

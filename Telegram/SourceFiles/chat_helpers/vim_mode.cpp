@@ -419,8 +419,8 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	case 'G': return Command::Bottom;
 	case 'r': return Command::Reply;
 	case 'o': return Command::Open;
-	case '-': return Command::React;
-	case '+': return Command::Reactions;
+	case 's': return Command::React;
+	case 'S': return Command::Reactions;
 	case 'R': return Command::Menu;
 	case 'e': return Command::Edit;
 	case 'f': return Command::Forward;
