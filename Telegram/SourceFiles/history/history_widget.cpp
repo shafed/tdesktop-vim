@@ -581,6 +581,8 @@ HistoryWidget::HistoryWidget(
 				_list->vimFinishSelection();
 			}
 		},
+		.showHints = [=] { return _list && _list->vimShowHints(); },
+		.hintKey = [=](QChar key) { return _list && _list->vimHintKey(key); },
 	});
 
 	setupFastButtonMode();

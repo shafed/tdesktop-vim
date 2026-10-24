@@ -39,6 +39,7 @@ enum class VimMessageCommand {
 	SpeedUp,
 	SpeedDown,
 	SpeedReset,
+	CopyImage,
 };
 
 enum class VimMessageResult {
@@ -51,6 +52,8 @@ struct VimMessageSelection {
 	Fn<bool()> start;
 	Fn<VimMessageResult(VimMessageCommand)> command;
 	Fn<void()> finish;
+	Fn<bool()> showHints;
+	Fn<bool(QChar key)> hintKey;
 };
 
 enum class VimListAction {

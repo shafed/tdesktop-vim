@@ -1580,6 +1580,8 @@ void ChatWidget::setupComposeControls() {
 				_inner->vimFinishSelection();
 			}
 		},
+		.showHints = [=] { return _inner && _inner->vimShowHints(); },
+		.hintKey = [=](QChar key) { return _inner && _inner->vimHintKey(key); },
 	});
 
 	_composeControls->height(

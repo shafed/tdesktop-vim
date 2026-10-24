@@ -16,6 +16,8 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 | `Ctrl+U` / `Ctrl+D`   | scroll the chat half a page up / down                   |
 | `Ctrl+B` / `Ctrl+F`   | scroll the chat a page up / down                        |
 | `/`                   | search in the chat                                      |
+| `gx`                  | letters at the visible links, mentions and hashtags;    |
+|                       | type one to open it, `Esc` cancels                      |
 | `k` on the first line | enter message selection, the last message is selected   |
 
 An empty field starts in Insert when it gets focus.
@@ -39,7 +41,10 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 |                     | `Enter` on the arrow opens the full panel: `hjkl` move, `Enter` sets,          |
 |                     | `/` or `i` search, `Esc` in the search returns to the panel, else closes       |
 | `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
+| `gx`                | letters at the visible links, mentions and hashtags; type one to open it       |
 | `yy`                | copy the text                                                                  |
+| `yi`                | copy the image (photo, album or link preview)                                  |
+|                     | `yy` does it too when the message has no text                                  |
 | `dd`                | delete (with confirmation)                                                     |
 | `f`                 | forward                                                                        |
 | `p`                 | pin / unpin (with confirmation)                                                |
