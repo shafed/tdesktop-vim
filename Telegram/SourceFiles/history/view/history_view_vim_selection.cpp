@@ -143,7 +143,7 @@ Result VimSelection::command(Command command) {
 	case Command::SpeedReset: changeSpeed(0); break;
 	case Command::Select:
 		if (_visualAnchor) {
-			stopVisual(false);
+			stopVisual(true);
 		} else {
 			startVisual(view);
 		}

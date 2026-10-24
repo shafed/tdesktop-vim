@@ -2661,7 +2661,7 @@ void HistoryWidget::setInnerFocus() {
 		} else if (isChoosingTheme()) {
 			_chooseTheme->setFocus();
 		} else if (_showAnimation
-			|| _nonEmptySelection
+			|| (_nonEmptySelection && !_list->vimActive())
 			|| (_list && _list->wasSelectedText())
 			|| isRecording()
 			|| isJoinChannel()
@@ -11130,7 +11130,7 @@ void HistoryWidget::updateTopBarSelection() {
 		&& !Core::App().passcodeLocked()) {
 		if (isSearching() && !_nonEmptySelection) {
 			_composeSearch->setInnerFocus();
-		} else if (_nonEmptySelection
+		} else if ((_nonEmptySelection && !_list->vimActive())
 			|| (_list && _list->wasSelectedText())
 			|| isRecording()
 			|| isBotStart()

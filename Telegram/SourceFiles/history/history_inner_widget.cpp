@@ -6277,6 +6277,10 @@ ChatHelpers::VimMessageResult HistoryInner::vimMessageCommand(
 	return _vim.command(command);
 }
 
+bool HistoryInner::vimActive() const {
+	return _vim.item() != nullptr;
+}
+
 bool HistoryInner::vimShowHints() {
 	return _vim.showHints();
 }

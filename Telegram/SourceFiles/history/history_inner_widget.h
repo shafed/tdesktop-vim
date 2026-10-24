@@ -305,6 +305,7 @@ public:
 	ChatHelpers::VimMessageResult vimMessageCommand(
 		ChatHelpers::VimMessageCommand command);
 	bool vimShowHints();
+	[[nodiscard]] bool vimActive() const;
 	bool vimHintKey(QChar key);
 	void vimFinishSelection();
 
