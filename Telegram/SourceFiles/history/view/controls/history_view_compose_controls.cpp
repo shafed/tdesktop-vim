@@ -6535,6 +6535,10 @@ void ComposeControls::setVimMessageSelection(
 	ChatHelpers::SetVimMessageSelection(_field, std::move(selection));
 }
 
+bool ComposeControls::enterVimMessageSelection() {
+	return ChatHelpers::EnterVimMessageSelection(_field);
+}
+
 auto ComposeControls::fieldTabbed() const
 -> rpl::producer<not_null<Ui::InputField::TabbedRequest*>> {
 	return _field->tabbed();

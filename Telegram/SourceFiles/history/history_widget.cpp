@@ -2678,6 +2678,10 @@ void HistoryWidget::setInnerFocus() {
 	}
 }
 
+bool HistoryWidget::enterVimMessageSelection() {
+	return ChatHelpers::EnterVimMessageSelection(_field);
+}
+
 bool HistoryWidget::notify_switchInlineBotButtonReceived(
 		const QString &query,
 		UserData *samePeerBot,

@@ -2582,6 +2582,15 @@ void HistoryInner::mouseActionFinish(
 		&& hasSelectedItems();
 	const auto needTextSelectionClear = simpleSelectionChange
 		&& hasSelectedText();
+	const auto vimClickItem = (button == Qt::LeftButton
+		&& !_pressWasInactive
+		&& !hasSelectedItems()
+		&& ((_mouseAction == MouseAction::PrepareSelect)
+			|| (_mouseAction == MouseAction::Selecting
+				&& !_dragSelFrom
+				&& _selectedTextSelection.empty())))
+		? _mouseActionItem
+		: nullptr;
 
 	_wasSelectedText = false;
 
@@ -2675,6 +2684,9 @@ void HistoryInner::mouseActionFinish(
 	_mouseTextAnchor = TextState();
 	_selectScroll.cancel();
 	_widget->updateTopBarSelection();
+	if (const auto view = viewByItem(vimClickItem)) {
+		vimSelectByClick(view);
+	}
 
 	if (QGuiApplication::clipboard()->supportsSelection()
 		&& hasSelectedText()
@@ -6482,13 +6494,24 @@ Ui::ChatPaintHighlight HistoryInner::itemHighlight(
 }
 
 void HistoryInner::vimSelect(not_null<Element*> view) {
+	vimMark(view);
+	vimScrollTo(view);
+}
+
+void HistoryInner::vimMark(not_null<Element*> view) {
 	if (const auto was = viewByItem(_vimSelectedItem)) {
 		repaintItem(was);
 	}
 	_vimSelectedItem = view->data();
 	_vimSelectedTop = itemTop(view);
 	repaintItem(view);
-	vimScrollTo(view);
+}
+
+void HistoryInner::vimSelectByClick(not_null<Element*> view) {
+	if (!view->data()->isService()
+		&& _widget->enterVimMessageSelection()) {
+		vimMark(view);
+	}
 }
 
 void HistoryInner::vimScrollTo(not_null<Element*> view) {

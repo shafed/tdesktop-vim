@@ -341,6 +341,7 @@ public:
 
 	[[nodiscard]] Ui::InputField *fieldForMention() const;
 	void setVimMessageSelection(ChatHelpers::VimMessageSelection selection);
+	[[nodiscard]] bool enterVimMessageSelection();
 	[[nodiscard]] auto fieldTabbed() const
 	-> rpl::producer<not_null<Ui::InputField::TabbedRequest*>>;
 	void insertTextToField(const QString &text);

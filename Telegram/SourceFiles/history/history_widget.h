@@ -296,6 +296,7 @@ public:
 
 	void activate();
 	void setInnerFocus();
+	[[nodiscard]] bool enterVimMessageSelection();
 	[[nodiscard]] rpl::producer<> cancelRequests() const {
 		return _cancelRequests.events();
 	}

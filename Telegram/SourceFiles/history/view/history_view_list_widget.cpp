@@ -4168,6 +4168,10 @@ void ListWidget::vimToggleSelected(not_null<Element*> view) {
 	}
 }
 
+void ListWidget::setVimEnterSelection(Fn<bool()> callback) {
+	_vimEnterSelection = std::move(callback);
+}
+
 void ListWidget::vimFinishSelection() {
 	_vimSelectedTop = -1;
 	_vimPendingEdge = VimEdge::None;
@@ -4195,13 +4199,25 @@ Ui::ChatPaintHighlight ListWidget::itemHighlight(
 }
 
 void ListWidget::vimSelect(not_null<Element*> view) {
+	vimMark(view);
+	vimScrollTo(view);
+}
+
+void ListWidget::vimMark(not_null<Element*> view) {
 	if (const auto was = viewForItem(_vimSelectedItem)) {
 		repaintItem(was);
 	}
 	_vimSelectedItem = view->data();
 	_vimSelectedTop = itemTop(view);
 	repaintItem(view);
-	vimScrollTo(view);
+}
+
+void ListWidget::vimSelectByClick(not_null<Element*> view) {
+	if (!view->data()->isService()
+		&& _vimEnterSelection
+		&& _vimEnterSelection()) {
+		vimMark(view);
+	}
 }
 
 void ListWidget::vimScrollTo(not_null<Element*> view) {
@@ -5348,6 +5364,15 @@ void ListWidget::mouseActionFinish(
 		&& inSelectionMode().inSelectionMode;
 	auto needTextSelectionClear = simpleSelectionChange
 		&& hasSelectedText();
+	const auto vimClickId = (button == Qt::LeftButton
+		&& !_pressWasInactive
+		&& !inSelectionMode().inSelectionMode
+		&& ((_mouseAction == MouseAction::PrepareSelect)
+			|| (_mouseAction == MouseAction::Selecting
+				&& _dragSelected.empty()
+				&& _selectedTextSelection.empty())))
+		? pressState.itemId
+		: FullMsgId();
 
 	_wasSelectedText = false;
 
@@ -5411,6 +5436,9 @@ void ListWidget::mouseActionFinish(
 	_mouseSelectType = TextSelectType::Letters;
 	_mouseTextAnchor = TextState();
 	_selectScroll.cancel();
+	if (const auto view = viewForItem(vimClickId)) {
+		vimSelectByClick(view);
+	}
 
 	if (QGuiApplication::clipboard()->supportsSelection()
 		&& _selectedTextItem

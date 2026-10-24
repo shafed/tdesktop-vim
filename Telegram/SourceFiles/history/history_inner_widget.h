@@ -340,6 +340,8 @@ private:
 	[[nodiscard]] Ui::ChatPaintHighlight itemHighlight(
 		not_null<const HistoryItem*> item) const;
 	void vimSelect(not_null<Element*> view);
+	void vimMark(not_null<Element*> view);
+	void vimSelectByClick(not_null<Element*> view);
 	void vimScrollTo(not_null<Element*> view);
 	void vimScrollToCenter(not_null<Element*> view);
 	void vimScrollPage(not_null<Element*> view, float64 pages);

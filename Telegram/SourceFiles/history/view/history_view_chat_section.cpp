@@ -1583,6 +1583,9 @@ void ChatWidget::setupComposeControls() {
 		.showHints = [=] { return _inner && _inner->vimShowHints(); },
 		.hintKey = [=](QChar key) { return _inner && _inner->vimHintKey(key); },
 	});
+	_inner->setVimEnterSelection([=] {
+		return _composeControls->enterVimMessageSelection();
+	});
 
 	_composeControls->height(
 	) | rpl::filter([=] {

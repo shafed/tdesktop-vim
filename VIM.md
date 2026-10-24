@@ -19,8 +19,11 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 | `gx`                  | letters at the visible links, mentions and hashtags;    |
 |                       | type one to open it, `Esc` cancels                      |
 | `k` on the first line | enter message selection, the last message is selected   |
+| click on a message    | enter message selection on the clicked message          |
 
 An empty field starts in Insert when it gets focus.
+The click is a plain left click on the message's text or empty space;
+links, media, buttons and dragging keep their usual behaviour.
 User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 
 ## Message selection

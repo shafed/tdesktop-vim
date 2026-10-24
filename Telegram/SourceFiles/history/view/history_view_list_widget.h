@@ -495,6 +495,7 @@ public:
 	bool vimShowHints();
 	bool vimHintKey(QChar key);
 	void vimFinishSelection();
+	void setVimEnterSelection(Fn<bool()> callback);
 
 
 	[[nodiscard]] auto scrollKeyEvents() const
@@ -648,6 +649,8 @@ private:
 	[[nodiscard]] Ui::ChatPaintHighlight itemHighlight(
 		not_null<const HistoryItem*> item) const;
 	void vimSelect(not_null<Element*> view);
+	void vimMark(not_null<Element*> view);
+	void vimSelectByClick(not_null<Element*> view);
 	void vimScrollTo(not_null<Element*> view);
 	void vimScrollToCenter(not_null<Element*> view);
 	void vimScrollPage(not_null<Element*> view, float64 pages);
@@ -1094,6 +1097,7 @@ private:
 		Bottom,
 	};
 	HistoryItem *_vimSelectedItem = nullptr;
+	Fn<bool()> _vimEnterSelection;
 	int _vimSelectedTop = -1;
 	VimEdge _vimPendingEdge = VimEdge::None;
 	std::unique_ptr<VimLinkHints> _vimHints;
