@@ -1660,7 +1660,13 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 	if (selector) {
 		selector->keyboardEnable();
 		if (expand) {
-			selector->keyboardExpand();
+			using Phase = Ui::PopupMenu::AnimatePhase;
+			menu->animatePhaseValue(
+			) | rpl::filter(
+				rpl::mappers::_1 == Phase::Shown
+			) | rpl::take(1) | rpl::on_next([=] {
+				selector->keyboardExpand();
+			}, selector->lifetime());
 		}
 	}
 }
