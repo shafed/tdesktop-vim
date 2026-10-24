@@ -384,6 +384,9 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	case 'f': return Command::Forward;
 	case 'p': return Command::Pin;
 	case 'v': return Command::Select;
+	case '>': return Command::SpeedUp;
+	case '<': return Command::SpeedDown;
+	case '=': return Command::SpeedReset;
 	}
 	return std::nullopt;
 }
