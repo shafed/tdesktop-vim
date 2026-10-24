@@ -18,7 +18,7 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 | `/`                   | search in the chat                                      |
 | `gx`                  | letters at the visible links, mentions and hashtags;    |
 |                       | type one to open it, `Esc` cancels                      |
-| `k` on the first line | enter message selection, the last message is selected   |
+| `k` on the first line | enter message selection on the last message on screen   |
 | click on a message    | enter message selection on the clicked message          |
 
 An empty field starts in Insert when it gets focus.
@@ -39,10 +39,9 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `o`, `Enter`        | open photo / video, play voice / audio, open a file                            |
 |                     | without media: play the nearest voice / audio / video below, else above        |
 |                     | and move the selection to it                                                   |
-| `-`                 | toggle the favourite reaction                                                  |
-| `+`                 | reaction strip: `h` / `l` move, `Enter` sets, `j` / `k` go to the menu         |
-|                     | `Enter` on the arrow opens the full panel: `hjkl` move, `Enter` sets,          |
-|                     | `/` or `i` search, `Esc` in the search returns to the panel, else closes       |
+| `s`                 | toggle the favourite reaction                                                  |
+| `S`                 | full reactions panel: `hjkl` move, `Enter` sets, `/` or `i` search,            |
+|                     | `Esc` in the search returns to the panel, else closes,                         |
 |                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `[` / `]` previous / next set       |
 | `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
 | `gx`                | letters at the visible links, mentions and hashtags; type one to open it       |
