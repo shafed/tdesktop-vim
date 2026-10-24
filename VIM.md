@@ -3,7 +3,8 @@
 A fork of Telegram Desktop 7.3.3 (branch `vim`). The message field runs
 [FakeVim](https://github.com/hluk/FakeVim); messages, the chat list and the
 forward box are driven by Vim-style keys. Russian (ЙЦУКЕН) layout works:
-letters are mapped to their Latin places.
+keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
+`Shift+4` (`;`) is `$`.
 
 ## Message field
 
@@ -31,14 +32,19 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `r`                 | reply, the field goes to Insert                                                |
 | `e`                 | edit, the field goes to Insert                                                 |
 | `o`, `Enter`        | open photo / video, play voice / audio, open a file                            |
+|                     | without media: play the nearest voice / audio / video below, else above        |
 | `-`                 | toggle the favourite reaction                                                  |
 | `+`                 | reaction strip: `h` / `l` move, `Enter` sets, `j` / `k` go to the menu         |
+|                     | `Enter` on the arrow opens the full panel: `hjkl` move, `Enter` sets,          |
+|                     | `/` or `i` search, `Esc` in the search returns to the panel, else closes       |
 | `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
 | `yy`                | copy the text                                                                  |
 | `dd`                | delete (with confirmation)                                                     |
 | `f`                 | forward                                                                        |
 | `p`                 | pin / unpin (with confirmation)                                                |
 | `v`                 | add to / remove from the multi-selection; `f`, `dd`, `yy` then act on it       |
+| `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x             |
+| `=`                 | reset the playback speed to 1x                                                 |
 | `Esc`               | back to the field in Normal                                                    |
 | `i`                 | back to the field in Insert                                                    |
 

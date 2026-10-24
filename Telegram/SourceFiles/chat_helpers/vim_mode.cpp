@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/vim_mode.h"
 
+#include "base/platform/base_platform_info.h"
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "core/shortcuts.h"
@@ -37,6 +38,49 @@ const auto kCyrillic = u"ёйцукенгшщзхъфывапролджэячс�
 	"ЁЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ"_q;
 const auto kLatin = u"`qwertyuiop[]asdfghjkl;'zxcvbnm,."
 	"~QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>"_q;
+
+struct PhysicalSymbol {
+	QChar cyrillic;
+	QChar latin;
+	int linuxCode = 0;
+	int windowsCode = 0;
+	int macCode = 0;
+};
+
+// Symbols the Russian layout puts on other keys than the Latin one.
+const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
+	{ u'.', u'/', 61, 0x35, 0x2C },
+	{ u',', u'?', 61, 0x35, 0x2C },
+	{ u'"', u'@', 11, 0x03, 0x13 },
+	{ u'\u2116', u'#', 12, 0x04, 0x14 },
+	{ u';', u'$', 13, 0x05, 0x15 },
+	{ u':', u'^', 15, 0x07, 0x16 },
+	{ u'?', u'&', 16, 0x08, 0x1A },
+	{ u'/', u'|', 51, 0x2B, 0x2A },
+} };
+
+[[nodiscard]] QChar LatinChar(not_null<QKeyEvent*> e) {
+	const auto text = e->text();
+	if (text.size() != 1) {
+		return QChar();
+	} else if (const auto index = kCyrillic.indexOf(text[0]); index >= 0) {
+		return kLatin[index];
+	}
+	const auto code = int(Platform::IsMac()
+		? e->nativeVirtualKey()
+		: e->nativeScanCode());
+	for (const auto &symbol : kPhysicalSymbols) {
+		const auto symbolCode = Platform::IsWindows()
+			? symbol.windowsCode
+			: Platform::IsMac()
+			? symbol.macCode
+			: symbol.linuxCode;
+		if (symbol.cyrillic == text[0] && symbolCode == code) {
+			return symbol.latin;
+		}
+	}
+	return text[0];
+}
 
 [[nodiscard]] QString VimrcPath() {
 	return QStandardPaths::writableLocation(
@@ -176,7 +220,7 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 		if (type == QEvent::KeyPress
 			&& !_insert
 			&& !_commandLine
-			&& key->text() == u"/"_q) {
+			&& LatinChar(key) == u'/') {
 			Shortcuts::Launch(Shortcuts::Command::Search);
 			return true;
 		}
@@ -264,12 +308,8 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
 	auto command = selectionCommand(e);
 	const auto text = e->text();
-	const auto latin = [&] {
-		const auto index = (text.size() == 1)
-			? kCyrillic.indexOf(text[0])
-			: -1;
-		return (index < 0) ? text : QString(kLatin[index]);
-	}();
+	const auto latinChar = LatinChar(e);
+	const auto latin = latinChar.isNull() ? text : QString(latinChar);
 	if (press) {
 		const auto prefix = base::take(_selectionPrefix);
 		const auto plain = !(mods & ~Qt::ShiftModifier)
@@ -328,12 +368,10 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	case Qt::Key_Return:
 	case Qt::Key_Enter: return Command::Open;
 	}
-	const auto text = e->text();
-	if (text.size() != 1) {
+	if (e->text().size() != 1) {
 		return std::nullopt;
 	}
-	const auto index = kCyrillic.indexOf(text[0]);
-	switch ((index < 0 ? text[0] : kLatin[index]).unicode()) {
+	switch (LatinChar(e).unicode()) {
 	case 'j': return Command::Down;
 	case 'k': return Command::Up;
 	case 'G': return Command::Bottom;
@@ -346,6 +384,9 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	case 'f': return Command::Forward;
 	case 'p': return Command::Pin;
 	case 'v': return Command::Select;
+	case '>': return Command::SpeedUp;
+	case '<': return Command::SpeedDown;
+	case '=': return Command::SpeedReset;
 	}
 	return std::nullopt;
 }
@@ -431,8 +472,7 @@ std::unique_ptr<QKeyEvent> Handler::latinized(
 	if (_insert || _commandLine || text.size() != 1) {
 		return nullptr;
 	}
-	const auto index = kCyrillic.indexOf(text[0]);
-	const auto latin = (index < 0) ? text[0] : kLatin[index];
+	const auto latin = LatinChar(e);
 	if (e->type() == QEvent::KeyPress) {
 		const auto argument = base::take(_awaitingChar);
 		if (argument) {
@@ -442,7 +482,7 @@ std::unique_ptr<QKeyEvent> Handler::latinized(
 	} else if (_awaitingChar) {
 		return nullptr;
 	}
-	if (index < 0) {
+	if (latin == text[0]) {
 		return nullptr;
 	}
 	const auto key = latin.isLetter()
@@ -566,8 +606,7 @@ VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 	if (text.size() != 1 || !text[0].isPrint()) {
 		return Action::None;
 	}
-	const auto index = kCyrillic.indexOf(text[0]);
-	switch ((index < 0 ? text[0] : kLatin[index]).unicode()) {
+	switch (LatinChar(e).unicode()) {
 	case 'j': return Action::Down;
 	case 'k': return Action::Up;
 	case 'G': return Action::Bottom;

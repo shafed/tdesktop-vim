@@ -36,6 +36,9 @@ enum class VimMessageCommand {
 	Forward,
 	Pin,
 	Select,
+	SpeedUp,
+	SpeedDown,
+	SpeedReset,
 };
 
 enum class VimMessageResult {
