@@ -941,6 +941,32 @@ void Selector::mouseReleaseEvent(QMouseEvent *e) {
 #endif // !Q_OS_UNIX
 	}
 	_pressed = -1;
+	keyboardChoose();
+}
+
+bool Selector::keyboardActive() const {
+	return _strip && !_expandScheduled && (_keyboardIndex >= 0);
+}
+
+void Selector::keyboardMove(int delta) {
+	if (!_strip || _expandScheduled) {
+		return;
+	} else if (const auto count = _strip->count(); count > 0) {
+		_keyboardIndex = (_keyboardIndex < 0)
+			? 0
+			: std::clamp(_keyboardIndex + delta, 0, count - 1);
+		setSelected(_keyboardIndex);
+	}
+}
+
+void Selector::keyboardClear() {
+	if (_keyboardIndex >= 0) {
+		_keyboardIndex = -1;
+		setSelected(-1);
+	}
+}
+
+void Selector::keyboardChoose() {
 	const auto selected = _strip->selected();
 	if (selected == Strip::AddedButton::Expand) {
 		expand();
@@ -1444,6 +1470,83 @@ auto AttachSelectorToMenu(
 	}, selector->lifetime());
 
 	return selector;
+}
+
+void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
+	class Filter final : public QObject {
+	public:
+		Filter(not_null<Ui::PopupMenu*> menu, Selector *selector)
+		: QObject(menu.get())
+		, _menu(menu)
+		, _selector(selector) {
+			QCoreApplication::instance()->installEventFilter(this);
+		}
+
+		bool eventFilter(QObject *o, QEvent *e) override {
+			const auto type = e->type();
+			const auto widget = qobject_cast<QWidget*>(o);
+			if ((type != QEvent::KeyPress && type != QEvent::ShortcutOverride)
+				|| !widget
+				|| (widget != _menu && !_menu->isAncestorOf(widget))) {
+				return false;
+			}
+			const auto key = static_cast<QKeyEvent*>(e);
+			if (key->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier)) {
+				return false;
+			}
+			const auto text = key->text();
+			const auto is = [&](QChar latin, QChar cyrillic) {
+				return (text == latin) || (text == cyrillic);
+			};
+			const auto strip = _selector && _selector->keyboardActive();
+			const auto code = key->key();
+			const auto vertical = is('j', u'о') ? Qt::Key_Down
+				: is('k', u'л') ? Qt::Key_Up
+				: 0;
+			const auto horizontal = is('h', u'р') ? -1
+				: is('l', u'д') ? 1
+				: (strip && code == Qt::Key_Left) ? -1
+				: (strip && code == Qt::Key_Right) ? 1
+				: 0;
+			const auto choose = strip
+				&& (code == Qt::Key_Return
+					|| code == Qt::Key_Enter
+					|| code == Qt::Key_Space);
+			if (!vertical && !(horizontal && _selector) && !choose) {
+				return false;
+			} else if (type == QEvent::ShortcutOverride) {
+				e->accept();
+				return true;
+			} else if (vertical) {
+				if (_selector) {
+					_selector->keyboardClear();
+				}
+				auto arrow = QKeyEvent(QEvent::KeyPress, vertical, {});
+				QCoreApplication::sendEvent(widget, &arrow);
+			} else if (horizontal) {
+				_menu->menu()->clearSelection();
+				_selector->keyboardMove(horizontal);
+			} else {
+				_selector->keyboardChoose();
+			}
+			return true;
+		}
+
+	private:
+		const not_null<Ui::PopupMenu*> _menu;
+		const QPointer<Selector> _selector;
+
+	};
+	auto selector = (Selector*)nullptr;
+	for (const auto child : menu->children()) {
+		if (const auto found = dynamic_cast<Selector*>(child)) {
+			selector = found;
+		}
+	}
+	new Filter(menu, selector);
+	if (focusStrip && selector) {
+		selector->keyboardMove(0);
+	}
 }
 
 TextWithEntities ItemReactionsAbout(not_null<HistoryItem*> item) {

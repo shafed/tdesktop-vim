@@ -572,7 +572,9 @@ HistoryWidget::HistoryWidget(
 	ChatHelpers::SetVimMessageSelection(_field, {
 		.start = [=] { return _list && _list->vimSelectLast(); },
 		.command = [=](ChatHelpers::VimMessageCommand command) {
-			return _list && _list->vimMessageCommand(command);
+			return _list
+				? _list->vimMessageCommand(command)
+				: ChatHelpers::VimMessageResult::Leave;
 		},
 		.finish = [=] {
 			if (_list) {
@@ -11017,11 +11019,37 @@ void HistoryWidget::escape() {
 	} else if ((_replyTo || _suggestOptions)
 		&& _field->getTextWithTags().empty()) {
 		cancelReplyOrSuggest();
+	} else if (_replyTo) {
+		cancelReply();
 	} else if (auto &voice = _voiceRecordBar; voice->isActive()) {
 		voice->showDiscardBox(nullptr, anim::type::normal);
 	} else {
 		_cancelRequests.fire({});
 	}
+}
+
+void HistoryWidget::vimJumpToEdge(bool top) {
+	if (!_history) {
+		return;
+	} else if (!top) {
+		controller()->showPeerHistory(
+			_peer,
+			Window::SectionShow::Way::Forward,
+			ShowAtTheEndMsgId);
+		return;
+	}
+	const auto weak = base::make_weak(this);
+	session().api().resolveJumpToDate(
+		Dialogs::Key(_history),
+		QDate(2013, 8, 1),
+		[=](not_null<PeerData*> peer, MsgId id) {
+			if (weak) {
+				controller()->showPeerHistory(
+					peer,
+					Window::SectionShow::Way::Forward,
+					id);
+			}
+		});
 }
 
 void HistoryWidget::clearSelected() {

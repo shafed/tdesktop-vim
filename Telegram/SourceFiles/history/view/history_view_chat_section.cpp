@@ -1571,7 +1571,9 @@ void ChatWidget::setupComposeControls() {
 	_composeControls->setVimMessageSelection({
 		.start = [=] { return _inner && _inner->vimSelectLast(); },
 		.command = [=](ChatHelpers::VimMessageCommand command) {
-			return _inner && _inner->vimMessageCommand(command);
+			return _inner
+				? _inner->vimMessageCommand(command)
+				: ChatHelpers::VimMessageResult::Leave;
 		},
 		.finish = [=] {
 			if (_inner) {
@@ -4707,6 +4709,14 @@ bool ChatWidget::listScrollTo(int top, bool syntetic) {
 	}
 	_synteticScrollEvent = false;
 	return scrolled;
+}
+
+void ChatWidget::listVimJumpToEdge(bool top) {
+	if (top) {
+		showAtStart();
+	} else {
+		showAtEnd();
+	}
 }
 
 void ChatWidget::listCancelRequest() {

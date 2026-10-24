@@ -87,6 +87,7 @@ class VideoUserpic;
 
 namespace ChatHelpers {
 enum class VimMessageCommand;
+enum class VimMessageResult;
 } // namespace ChatHelpers
 
 class HistoryInner;
@@ -299,7 +300,8 @@ public:
 		-> rpl::producer<not_null<DocumentData*>>;
 
 	bool vimSelectLast();
-	bool vimMessageCommand(ChatHelpers::VimMessageCommand command);
+	ChatHelpers::VimMessageResult vimMessageCommand(
+		ChatHelpers::VimMessageCommand command);
 	void vimFinishSelection();
 
 	[[nodiscard]] static auto DelegateMixin()
@@ -338,7 +340,16 @@ private:
 	void vimScrollTo(not_null<Element*> view);
 	void vimScrollPage(not_null<Element*> view, float64 pages);
 	void vimOpen(not_null<HistoryItem*> item);
-	void vimShowContextMenu(not_null<Element*> view);
+	void vimShowContextMenu(not_null<Element*> view, bool reactions);
+	bool vimReselect();
+	void vimSelectEdge(bool top);
+	void vimApplyPendingEdge();
+	void vimCopy(not_null<Element*> view);
+	void vimDelete(not_null<HistoryItem*> item);
+	bool vimEdit(not_null<Element*> view);
+	void vimForward(not_null<HistoryItem*> item);
+	void vimPin(not_null<HistoryItem*> item);
+	void vimToggleSelected(not_null<HistoryItem*> item);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);
 	void announceAccessibilityFocus(int index);
 	void checkAnnounceFirstMessages();
@@ -592,7 +603,14 @@ private:
 	int _accessibilityFocusedIndex = -1;
 	HistoryItem *_accessibilityFocusedItem = nullptr;
 	HistoryItem *_accessibilitySelectionAnchor = nullptr;
+	enum class VimEdge {
+		None,
+		Top,
+		Bottom,
+	};
 	HistoryItem *_vimSelectedItem = nullptr;
+	int _vimSelectedTop = -1;
+	VimEdge _vimPendingEdge = VimEdge::None;
 	bool _announceFirstMessages = false;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,

@@ -33,6 +33,7 @@ class Session;
 
 namespace ChatHelpers {
 enum class VimMessageCommand;
+enum class VimMessageResult;
 } // namespace ChatHelpers
 
 namespace Ui {
@@ -196,6 +197,9 @@ public:
 	virtual History *listTranslateHistory() = 0;
 	virtual void listAddTranslatedItems(
 		not_null<TranslateTracker*> tracker) = 0;
+
+	virtual void listVimJumpToEdge(bool top) {
+	}
 
 	// Methods that use Window::SessionController by default.
 	virtual not_null<Window::SessionController*> listWindow() = 0;
@@ -485,7 +489,8 @@ public:
 	void toggleFavoriteReaction(not_null<Element*> view) const;
 
 	bool vimSelectLast();
-	bool vimMessageCommand(ChatHelpers::VimMessageCommand command);
+	ChatHelpers::VimMessageResult vimMessageCommand(
+		ChatHelpers::VimMessageCommand command);
 	void vimFinishSelection();
 
 
@@ -643,7 +648,17 @@ private:
 	void vimScrollTo(not_null<Element*> view);
 	void vimScrollPage(not_null<Element*> view, float64 pages);
 	void vimOpen(not_null<HistoryItem*> item);
-	void vimShowContextMenu(not_null<Element*> view);
+	void vimShowContextMenu(not_null<Element*> view, bool reactions);
+	bool vimReselect();
+	[[nodiscard]] bool vimEdgeLoaded(bool top) const;
+	void vimSelectEdge(bool top);
+	void vimApplyPendingEdge();
+	void vimCopy(not_null<Element*> view);
+	void vimDelete(not_null<HistoryItem*> item);
+	bool vimEdit(not_null<Element*> view);
+	void vimForward(not_null<HistoryItem*> item);
+	void vimPin(not_null<HistoryItem*> item);
+	void vimToggleSelected(not_null<Element*> view);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);
 	void announceAccessibilityFocus(int index);
 	void checkAnnounceFirstMessages();
@@ -1067,7 +1082,14 @@ private:
 	bool _announceFirstMessages = false;
 	HistoryItem *_accessibilityFocusedItem = nullptr;
 	HistoryItem *_accessibilitySelectionAnchor = nullptr;
+	enum class VimEdge {
+		None,
+		Top,
+		Bottom,
+	};
 	HistoryItem *_vimSelectedItem = nullptr;
+	int _vimSelectedTop = -1;
+	VimEdge _vimPendingEdge = VimEdge::None;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,
 		quintptr> _accessibilityIdentities;

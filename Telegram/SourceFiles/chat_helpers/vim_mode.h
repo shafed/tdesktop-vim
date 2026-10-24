@@ -20,15 +20,30 @@ enum class VimMessageCommand {
 	HalfPageDown,
 	PageUp,
 	PageDown,
+	Top,
+	Bottom,
 	Reply,
 	Open,
 	React,
+	Reactions,
 	Menu,
+	Copy,
+	Delete,
+	Edit,
+	Forward,
+	Pin,
+	Select,
+};
+
+enum class VimMessageResult {
+	Stay,
+	Leave,
+	Insert,
 };
 
 struct VimMessageSelection {
 	Fn<bool()> start;
-	Fn<bool(VimMessageCommand)> command;
+	Fn<VimMessageResult(VimMessageCommand)> command;
 	Fn<void()> finish;
 };
 

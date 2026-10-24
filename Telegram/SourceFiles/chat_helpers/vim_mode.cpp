@@ -97,6 +97,7 @@ private:
 	const int _thinCursorWidth = 1;
 	rpl::variable<QString> _status;
 	VimMessageSelection _messages;
+	QChar _selectionPrefix;
 	bool _selecting = false;
 	bool _insert = false;
 	bool _commandLine = false;
@@ -247,6 +248,7 @@ void Handler::startSelection() {
 }
 
 void Handler::finishSelection() {
+	_selectionPrefix = QChar();
 	if (!base::take(_selecting)) {
 		return;
 	} else if (_messages.finish) {
@@ -256,9 +258,10 @@ void Handler::finishSelection() {
 }
 
 bool Handler::selectionKey(not_null<QKeyEvent*> e) {
+	using Command = VimMessageCommand;
 	const auto press = (e->type() == QEvent::KeyPress);
 	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
-	const auto command = selectionCommand(e);
+	auto command = selectionCommand(e);
 	const auto text = e->text();
 	const auto latin = [&] {
 		const auto index = (text.size() == 1)
@@ -266,6 +269,22 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 			: -1;
 		return (index < 0) ? text : QString(kLatin[index]);
 	}();
+	if (press) {
+		const auto prefix = base::take(_selectionPrefix);
+		const auto plain = !(mods & ~Qt::ShiftModifier)
+			&& (latin.size() == 1);
+		if (plain && !prefix.isNull() && latin[0] == prefix) {
+			command = (prefix == 'g')
+				? Command::Top
+				: (prefix == 'd')
+				? Command::Delete
+				: Command::Copy;
+		} else if (plain && u"gdy"_q.contains(latin[0])) {
+			_selectionPrefix = latin[0];
+			e->accept();
+			return true;
+		}
+	}
 	const auto leave = (e->key() == Qt::Key_Escape)
 		|| (latin == u"i"_q && !(mods & ~Qt::ShiftModifier));
 	if (!command
@@ -316,20 +335,28 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	switch ((index < 0 ? text[0] : kLatin[index]).unicode()) {
 	case 'j': return Command::Down;
 	case 'k': return Command::Up;
+	case 'G': return Command::Bottom;
 	case 'r': return Command::Reply;
 	case 'o': return Command::Open;
 	case '-': return Command::React;
+	case '+': return Command::Reactions;
 	case 'R': return Command::Menu;
+	case 'e': return Command::Edit;
+	case 'f': return Command::Forward;
+	case 'p': return Command::Pin;
+	case 'v': return Command::Select;
 	}
 	return std::nullopt;
 }
 
 void Handler::runSelection(VimMessageCommand command) {
-	if (!_messages.command(command)) {
+	switch (_messages.command(command)) {
+	case VimMessageResult::Stay: break;
+	case VimMessageResult::Leave: finishSelection(); break;
+	case VimMessageResult::Insert:
 		finishSelection();
-	} else if (command == VimMessageCommand::Reply) {
-		finishSelection();
-		handleInput(u"A"_q);
+		handleInput(u"<Esc>A"_q);
+		break;
 	}
 }
 

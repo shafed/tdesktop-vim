@@ -6089,8 +6089,7 @@ bool ComposeControls::handleCancelRequest() {
 	} else if (isEditingMessage()) {
 		maybeCancelEditMessage();
 		return true;
-	} else if (replyingToMessage().replying()
-		&& _field->getTextWithTags().empty()) {
+	} else if (replyingToMessage().replying()) {
 		cancelReplyMessage();
 		return true;
 	} else if (readyToForward()) {

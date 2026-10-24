@@ -116,6 +116,11 @@ public:
 	}
 	[[nodiscard]] rpl::producer<> escapes() const;
 
+	[[nodiscard]] bool keyboardActive() const;
+	void keyboardMove(int delta);
+	void keyboardClear();
+	void keyboardChoose();
+
 	void updateShowState(
 		float64 progress,
 		float64 opacity,
@@ -233,6 +238,7 @@ private:
 	int _skipx = 0;
 	int _skipy = 0;
 	int _pressed = -1;
+	int _keyboardIndex = -1;
 	crl::time _shownAt = 0;
 	bool _useTransparency = false;
 	bool _appearing = false;
@@ -276,5 +282,7 @@ AttachSelectorResult AttachSelectorToMenu(
 
 [[nodiscard]] TextWithEntities ItemReactionsAbout(
 	not_null<HistoryItem*> item);
+
+void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip);
 
 } // namespace HistoryView::Reactions

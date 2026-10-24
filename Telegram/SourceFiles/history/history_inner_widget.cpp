@@ -4596,6 +4596,9 @@ void HistoryInner::visibleAreaUpdated(int top, int bottom) {
 	auto scrolledUp = (top < _visibleAreaTop);
 	_visibleAreaTop = top;
 	_visibleAreaBottom = bottom;
+	if (_vimPendingEdge != VimEdge::None) {
+		crl::on_main(this, [=] { vimApplyPendingEdge(); });
+	}
 	markReadMetricsStale();
 	registerReadMetricsActivity();
 	const auto visibleAreaHeight = bottom - top;
@@ -6263,13 +6266,13 @@ bool HistoryInner::vimSelectLast() {
 	return true;
 }
 
-bool HistoryInner::vimMessageCommand(
+ChatHelpers::VimMessageResult HistoryInner::vimMessageCommand(
 		ChatHelpers::VimMessageCommand command) {
 	using Command = ChatHelpers::VimMessageCommand;
+	using Result = ChatHelpers::VimMessageResult;
 	const auto view = viewByItem(_vimSelectedItem);
 	if (!view) {
-		_vimSelectedItem = nullptr;
-		return false;
+		return vimReselect() ? Result::Stay : Result::Leave;
 	}
 	switch (command) {
 	case Command::Up:
@@ -6277,10 +6280,10 @@ bool HistoryInner::vimMessageCommand(
 		const auto elements = vimElements();
 		const auto i = ranges::find(elements, view);
 		if (i == end(elements)) {
-			return false;
+			return Result::Leave;
 		} else if (command == Command::Down) {
 			if (i + 1 == end(elements)) {
-				return false;
+				return Result::Leave;
 			}
 			vimSelect(*(i + 1));
 		} else if (i != begin(elements)) {
@@ -6289,19 +6292,165 @@ bool HistoryInner::vimMessageCommand(
 			_scroll->scrollToY(0);
 		}
 	} break;
+	case Command::Top:
+	case Command::Bottom: vimSelectEdge(command == Command::Top); break;
 	case Command::HalfPageUp: vimScrollPage(view, -0.5); break;
 	case Command::HalfPageDown: vimScrollPage(view, 0.5); break;
 	case Command::PageUp: vimScrollPage(view, -1.); break;
 	case Command::PageDown: vimScrollPage(view, 1.); break;
-	case Command::Reply: _widget->replyToMessage(view->data()); break;
+	case Command::Reply:
+		_widget->replyToMessage(view->data());
+		return Result::Insert;
 	case Command::Open: vimOpen(view->data()); break;
 	case Command::React: toggleFavoriteReaction(view); break;
-	case Command::Menu: vimShowContextMenu(view); break;
+	case Command::Reactions: vimShowContextMenu(view, true); break;
+	case Command::Menu: vimShowContextMenu(view, false); break;
+	case Command::Copy: vimCopy(view); break;
+	case Command::Delete: vimDelete(view->data()); break;
+	case Command::Edit: return vimEdit(view) ? Result::Insert : Result::Stay;
+	case Command::Forward: vimForward(view->data()); break;
+	case Command::Pin: vimPin(view->data()); break;
+	case Command::Select: vimToggleSelected(view->data()); break;
 	}
+	return Result::Stay;
+}
+
+bool HistoryInner::vimReselect() {
+	_vimSelectedItem = nullptr;
+	const auto y = std::exchange(_vimSelectedTop, -1);
+	if (y < 0) {
+		return false;
+	}
+	auto target = (Element*)nullptr;
+	for (const auto element : vimElements()) {
+		const auto top = itemTop(element);
+		if (top < 0) {
+			continue;
+		}
+		target = element;
+		if (top + element->height() > y) {
+			break;
+		}
+	}
+	if (!target) {
+		return false;
+	}
+	vimSelect(target);
 	return true;
 }
 
+void HistoryInner::vimSelectEdge(bool top) {
+	const auto loaded = top
+		? (_migrated ? _migrated : _history.get())->loadedAtTop()
+		: _history->loadedAtBottom();
+	const auto elements = vimElements();
+	if (loaded && !elements.empty()) {
+		vimSelect(top ? elements.front() : elements.back());
+		return;
+	}
+	_vimPendingEdge = top ? VimEdge::Top : VimEdge::Bottom;
+	_widget->vimJumpToEdge(top);
+}
+
+void HistoryInner::vimApplyPendingEdge() {
+	if (_vimPendingEdge == VimEdge::None) {
+		return;
+	}
+	const auto top = (_vimPendingEdge == VimEdge::Top);
+	const auto loaded = top
+		? (_migrated ? _migrated : _history.get())->loadedAtTop()
+		: _history->loadedAtBottom();
+	const auto elements = vimElements();
+	if (!loaded || elements.empty()) {
+		return;
+	}
+	_vimPendingEdge = VimEdge::None;
+	vimSelect(top ? elements.front() : elements.back());
+}
+
+void HistoryInner::vimCopy(not_null<Element*> view) {
+	const auto item = view->data();
+	const auto media = view->media();
+	if (hasSelectedItems()) {
+		if (showCopyRestrictionForSelected()) {
+			return;
+		}
+		copySelectedText();
+	} else if (view->hasVisibleText() || (media && media->hasTextForCopy())) {
+		if (showCopyRestriction(item)) {
+			return;
+		}
+		copyContextText(item->fullId());
+	} else {
+		return;
+	}
+	_controller->showToast(tr::lng_text_copied(tr::now));
+}
+
+void HistoryInner::vimDelete(not_null<HistoryItem*> item) {
+	if (hasSelectedItems()) {
+		const auto state = getSelectionState();
+		if (state.count == state.canDeleteCount) {
+			_widget->confirmDeleteSelected();
+		}
+	} else if (item->canDelete()) {
+		deleteAsGroup(item->fullId());
+	}
+}
+
+bool HistoryInner::vimEdit(not_null<Element*> view) {
+	const auto now = base::unixtime::now();
+	const auto textItem = view->textItem();
+	const auto item = view->data()->allowsEdit(now)
+		? view->data().get()
+		: (textItem && textItem->allowsEdit(now))
+		? textItem
+		: nullptr;
+	if (!item || hasSelectedItems()) {
+		return false;
+	}
+	_widget->editMessage(item, TextSelection());
+	return true;
+}
+
+void HistoryInner::vimForward(not_null<HistoryItem*> item) {
+	if (hasSelectedItems()) {
+		const auto state = getSelectionState();
+		if (state.count == state.canForwardCount) {
+			_widget->forwardSelected();
+		}
+	} else if (item->allowsForward()) {
+		forwardAsGroup(item->fullId());
+	}
+}
+
+void HistoryInner::vimPin(not_null<HistoryItem*> item) {
+	const auto group = session().data().groups().find(item);
+	const auto pinItem = ((item->canPin() && item->isPinned()) || !group)
+		? item
+		: group->items.front();
+	if (pinItem->canPin()) {
+		Window::ToggleMessagePinned(
+			_controller,
+			pinItem->fullId(),
+			!pinItem->isPinned());
+	}
+}
+
+void HistoryInner::vimToggleSelected(not_null<HistoryItem*> item) {
+	const auto selecting = !isSelectedAsGroup(&_selected, item);
+	if (selecting && (!item->canBeSelected() || hasSelectRestriction())) {
+		return;
+	}
+	changeSelectionAsGroup(&_selected, item, SelectAction::Invert);
+	clearTextSelection();
+	repaintItem(item);
+	_widget->updateTopBarSelection();
+}
+
 void HistoryInner::vimFinishSelection() {
+	_vimSelectedTop = -1;
+	_vimPendingEdge = VimEdge::None;
 	if (const auto view = viewByItem(base::take(_vimSelectedItem))) {
 		repaintItem(view);
 	}
@@ -6330,6 +6479,7 @@ void HistoryInner::vimSelect(not_null<Element*> view) {
 		repaintItem(was);
 	}
 	_vimSelectedItem = view->data();
+	_vimSelectedTop = itemTop(view);
 	repaintItem(view);
 	vimScrollTo(view);
 }
@@ -6385,7 +6535,9 @@ void HistoryInner::vimOpen(not_null<HistoryItem*> item) {
 	}
 }
 
-void HistoryInner::vimShowContextMenu(not_null<Element*> view) {
+void HistoryInner::vimShowContextMenu(
+		not_null<Element*> view,
+		bool reactions) {
 	const auto geometry = view->innerGeometry().translated(
 		0,
 		itemTop(view));
@@ -6400,6 +6552,9 @@ void HistoryInner::vimShowContextMenu(not_null<Element*> view) {
 		local,
 		mapToGlobal(local));
 	showContextMenu(&e);
+	if (_menu) {
+		HistoryView::Reactions::SetupMenuKeyboard(_menu.get(), reactions);
+	}
 }
 
 void HistoryInner::forwardItem(FullMsgId itemId) {
