@@ -1,0 +1,88 @@
+# Telegram Desktop with Vim keys
+
+A fork of Telegram Desktop 7.3.3 (branch `vim`). The message field runs
+[FakeVim](https://github.com/hluk/FakeVim); messages, the chat list and the
+forward box are driven by Vim-style keys. Russian (ЙЦУКЕН) layout works:
+letters are mapped to their Latin places.
+
+## Message field
+
+| Key                   | Action                                                  |
+| --------------------- | ------------------------------------------------------- |
+| `Esc`                 | Insert → Normal                                         |
+| `Esc` in idle Normal  | cancel reply / edit / forward, otherwise close the chat |
+| `Enter`, `:w`         | send (also from Normal)                                 |
+| `Ctrl+U` / `Ctrl+D`   | scroll the chat half a page up / down                   |
+| `Ctrl+B` / `Ctrl+F`   | scroll the chat a page up / down                        |
+| `/`                   | search in the chat                                      |
+| `k` on the first line | enter message selection, the last message is selected   |
+
+An empty field starts in Insert when it gets focus.
+User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
+
+## Message selection
+
+| Key                 | Action                                                                         |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `j` / `k`           | next / previous message (`j` on the last one returns to the field)             |
+| `Ctrl+D` / `Ctrl+U` | half a page down / up                                                          |
+| `Ctrl+F` / `Ctrl+B` | a page down / up                                                               |
+| `gg` / `G`          | first / last message of the chat (loads history if needed)                     |
+| `r`                 | reply, the field goes to Insert                                                |
+| `e`                 | edit, the field goes to Insert                                                 |
+| `o`, `Enter`        | open photo / video, play voice / audio, open a file                            |
+| `-`                 | toggle the favourite reaction                                                  |
+| `+`                 | reaction strip: `h` / `l` move, `Enter` sets, `j` / `k` go to the menu         |
+| `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
+| `yy`                | copy the text                                                                  |
+| `dd`                | delete (with confirmation)                                                     |
+| `f`                 | forward                                                                        |
+| `p`                 | pin / unpin (with confirmation)                                                |
+| `v`                 | add to / remove from the multi-selection; `f`, `dd`, `yy` then act on it       |
+| `Esc`               | back to the field in Normal                                                    |
+| `i`                 | back to the field in Insert                                                    |
+
+## Chat list
+
+Focus is in the list after a chat is closed (`Esc` in idle Normal).
+
+| Key                 | Action                                                                    |
+| ------------------- | ------------------------------------------------------------------------- |
+| `j` / `k`           | next / previous chat                                                      |
+| `gg` / `G`          | first / last chat                                                         |
+| `Ctrl+D` / `Ctrl+U` | a page down / up                                                          |
+| `l`, `o`, `Enter`   | open the chat                                                             |
+| `h`                 | back: close the folder / forum                                            |
+| `/`, `i`            | search; `Esc` returns to the list keeping the results, `Esc` again clears |
+
+## Forward box
+
+Opens in Normal; typing does not go into the search until you ask for it.
+
+| Key                 | Action                                            |
+| ------------------- | ------------------------------------------------- |
+| `j` / `k`           | next / previous chat                              |
+| `gg` / `G`          | first / last chat                                 |
+| `Ctrl+D` / `Ctrl+U` | a page down / up                                  |
+| `l`, `o`, `Enter`   | choose the chat                                   |
+| `/`, `i`            | search; `Esc` returns to Normal keeping the query |
+| `Esc` in Normal     | clear the query, then close the box               |
+
+## Building
+
+Incremental build of a configured tree:
+
+```sh
+cmake --build ../build -j6
+```
+
+Arch package from that tree (`packaging/arch/PKGBUILD`, bump `pkgrel`):
+
+```sh
+cd packaging/arch
+TELEGRAM_VIM_BUILD_DIR=$HOME/github/tdesktop-vim/build makepkg -f -C
+```
+
+Without `TELEGRAM_VIM_BUILD_DIR` the PKGBUILD builds everything from the
+release tarball plus this branch's diff; that path has not been run end to end
+yet.
