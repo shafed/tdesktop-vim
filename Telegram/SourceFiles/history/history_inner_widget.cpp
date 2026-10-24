@@ -6539,7 +6539,7 @@ void HistoryInner::vimOpen(not_null<Element*> view) {
 		return;
 	}
 	const auto elements = vimElements();
-	const auto i = ranges::find(elements, view);
+	const auto i = ranges::find(elements, view.get());
 	if (i == end(elements)) {
 		return;
 	}
