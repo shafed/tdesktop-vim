@@ -1120,6 +1120,9 @@ void Selector::createList() {
 	if (!_reactions.customAllowed) {
 		st->bg = st::transparent;
 	}
+	if (_keyboard) {
+		st->overBg = st::emojiPanHover;
+	}
 	auto lists = _scroll->setOwnedWidget(
 		object_ptr<Ui::VerticalLayout>(_scroll));
 	auto recentList = _strip
