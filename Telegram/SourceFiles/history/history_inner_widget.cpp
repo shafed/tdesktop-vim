@@ -6502,6 +6502,18 @@ void HistoryInner::vimScrollTo(not_null<Element*> view) {
 	}
 }
 
+void HistoryInner::vimScrollToCenter(not_null<Element*> view) {
+	const auto top = itemTop(view);
+	if (top < 0) {
+		return;
+	}
+	const auto visible = _visibleAreaBottom - _visibleAreaTop;
+	_scroll->scrollToY(std::clamp(
+		top - std::max(visible - view->height(), 0) / 2,
+		0,
+		_scroll->scrollTopMax()));
+}
+
 void HistoryInner::vimScrollPage(not_null<Element*> view, float64 pages) {
 	const auto top = itemTop(view);
 	if (top < 0) {
@@ -6562,6 +6574,8 @@ void HistoryInner::vimOpen(not_null<Element*> view) {
 			HistoryView::VimPlayableDocument(targetItem),
 			targetItem->fullId(),
 			false);
+		vimSelect(target);
+		vimScrollToCenter(target);
 	}
 }
 

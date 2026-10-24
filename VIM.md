@@ -33,6 +33,7 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `e`                 | edit, the field goes to Insert                                                 |
 | `o`, `Enter`        | open photo / video, play voice / audio, open a file                            |
 |                     | without media: play the nearest voice / audio / video below, else above        |
+|                     | and move the selection to it                                                   |
 | `-`                 | toggle the favourite reaction                                                  |
 | `+`                 | reaction strip: `h` / `l` move, `Enter` sets, `j` / `k` go to the menu         |
 |                     | `Enter` on the arrow opens the full panel: `hjkl` move, `Enter` sets,          |
