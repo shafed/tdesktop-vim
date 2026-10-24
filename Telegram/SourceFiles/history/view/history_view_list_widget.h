@@ -646,6 +646,7 @@ private:
 		not_null<const HistoryItem*> item) const;
 	void vimSelect(not_null<Element*> view);
 	void vimScrollTo(not_null<Element*> view);
+	void vimScrollToCenter(not_null<Element*> view);
 	void vimScrollPage(not_null<Element*> view, float64 pages);
 	void vimOpen(not_null<Element*> view);
 	void vimChangeSpeed(int steps);

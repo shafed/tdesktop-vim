@@ -4203,6 +4203,13 @@ void ListWidget::vimScrollTo(not_null<Element*> view) {
 	}
 }
 
+void ListWidget::vimScrollToCenter(not_null<Element*> view) {
+	const auto visible = _visibleBottom - _visibleTop;
+	_delegate->listScrollTo(
+		itemTop(view) - std::max(visible - view->height(), 0) / 2,
+		false);
+}
+
 void ListWidget::vimScrollPage(not_null<Element*> view, float64 pages) {
 	const auto delta = int(base::SafeRound(
 		pages * (_visibleBottom - _visibleTop)));
@@ -4252,6 +4259,8 @@ void ListWidget::vimOpen(not_null<Element*> view) {
 			VimPlayableDocument(targetItem),
 			targetItem->fullId(),
 			false);
+		vimSelect(target);
+		vimScrollToCenter(target);
 	}
 }
 
