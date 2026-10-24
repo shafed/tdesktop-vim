@@ -1513,7 +1513,12 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
 				return false;
 			}
 			const auto key = static_cast<QKeyEvent*>(e);
-			if (key->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier)) {
+			const auto mods = key->modifiers() & ~Qt::KeypadModifier;
+			if (_selector
+				&& _selector->keyboardExpanded()
+				&& mods == Qt::ControlModifier) {
+				return pageKey(key);
+			} else if (mods & ~Qt::ShiftModifier) {
 				return false;
 			} else if (_selector && _selector->keyboardExpanded()) {
 				return listKey(key);
@@ -1557,6 +1562,26 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
 		}
 
 	private:
+		bool pageKey(not_null<QKeyEvent*> e) {
+			const auto code = e->key();
+			// Cyrillic letters on the Latin keys' places.
+			const auto pages = (code == Qt::Key_U || code == 0x0413)
+				? -0.5
+				: (code == Qt::Key_D || code == 0x0412)
+				? 0.5
+				: 0.;
+			const auto list = _selector->keyboardList();
+			if (!pages
+				|| !list
+				|| qobject_cast<QTextEdit*>(QApplication::focusWidget())) {
+				return false;
+			} else if (e->type() == QEvent::KeyPress) {
+				list->keyboardPage(pages);
+			}
+			e->accept();
+			return true;
+		}
+
 		bool listKey(not_null<QKeyEvent*> e) {
 			const auto press = (e->type() == QEvent::KeyPress);
 			const auto code = e->key();
@@ -1587,11 +1612,13 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
 				: (is('j', u'о') || code == Qt::Key_Down)
 				? 1
 				: 0;
+			const auto sets = is('[', u'х') ? -1 : is(']', u'ъ') ? 1 : 0;
 			const auto choose = enter || (code == Qt::Key_Space);
 			const auto search = is('/', '.') || is('i', u'ш');
 			const auto close = (code == Qt::Key_Escape);
 			if (!columns
 				&& !rows
+				&& !sets
 				&& !choose
 				&& !search
 				&& !close
@@ -1603,6 +1630,8 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool focusStrip) {
 				_menu->hideMenu();
 			} else if (list && (columns || rows)) {
 				list->keyboardMove(columns, rows);
+			} else if (list && sets) {
+				list->keyboardJumpSection(sets);
 			} else if (list && choose) {
 				list->keyboardChoose();
 			} else if (list && search) {

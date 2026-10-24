@@ -176,6 +176,8 @@ public:
 	[[nodiscard]] rpl::producer<int> recentShownCount() const;
 
 	void keyboardMove(int columns, int rows);
+	void keyboardJumpSection(int delta);
+	void keyboardPage(float64 pages);
 	void keyboardChoose();
 	void keyboardFocus(bool search);
 

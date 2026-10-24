@@ -3109,6 +3109,40 @@ void EmojiListWidget::keyboardMove(int columns, int rows) {
 	ensureVisible(result);
 }
 
+void EmojiListWidget::keyboardJumpSection(int delta) {
+	auto shown = std::vector<int>();
+	enumerateSections([&](const SectionInfo &info) {
+		if (info.count > 0) {
+			shown.push_back(info.section);
+		}
+		return true;
+	});
+	if (shown.empty()) {
+		return;
+	}
+	const auto over = std::get_if<OverEmoji>(&_selected);
+	const auto i = over ? ranges::find(shown, over->section) : end(shown);
+	const auto at = (i == end(shown))
+		? 0
+		: std::clamp(
+			int(i - begin(shown)) + delta,
+			0,
+			int(shown.size()) - 1);
+	_keyboardCursor = QCursor::pos();
+	setSelected(OverEmoji{ .section = shown[at] });
+	scrollTo(shown[at] ? sectionInfo(shown[at]).top : 0);
+}
+
+void EmojiListWidget::keyboardPage(float64 pages) {
+	const auto height = getVisibleBottom() - getVisibleTop();
+	const auto rows = std::max(
+		int(std::abs(pages) * height / std::max(_singleSize.height(), 1)),
+		1);
+	for (auto i = 0; i != rows; ++i) {
+		keyboardMove(0, (pages < 0.) ? -1 : 1);
+	}
+}
+
 void EmojiListWidget::ensureVisible(OverEmoji over) {
 	const auto rect = emojiRect(over.section, over.index);
 	const auto top = (over.index >= _columnCount)
