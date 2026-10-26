@@ -38,6 +38,17 @@ constexpr auto kSpeedStep = 0.25;
 	return { item };
 }
 
+[[nodiscard]] bool TogglePlayback() {
+	const auto player = ::Media::Player::instance();
+	const auto type = player->getActiveType();
+	const auto state = player->getState(type);
+	if (!state.id || IsStopped(state.state)) {
+		return false;
+	}
+	player->playPause(type);
+	return true;
+}
+
 [[nodiscard]] float64 ChangePlaybackSpeed(int steps) {
 	const auto player = ::Media::Player::instance();
 	const auto song = (player->getActiveType() == AudioMsgId::Type::Song);
@@ -352,6 +363,9 @@ void VimSelection::open(not_null<Element*> view) {
 		return;
 	} else if (const auto document = media ? media->document() : nullptr) {
 		_delegate->vimOpenDocument(document, item->fullId());
+		return;
+	}
+	if (TogglePlayback()) {
 		return;
 	}
 	const auto list = elements();
