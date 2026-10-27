@@ -224,7 +224,7 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 		const auto key = static_cast<QKeyEvent*>(e);
 		if (_hinting) {
 			return hintKey(key);
-		} else if ((_selecting || (!_insert && !_commandLine))
+		} else if ((_selecting || !_commandLine)
 			&& _messages.focusChats
 			&& IsControl(key, Qt::Key_H, 0x0420)) {
 			if (type == QEvent::KeyPress && _messages.focusChats()) {
