@@ -381,9 +381,13 @@ void VimSelection::open(not_null<Element*> view) {
 		std::make_reverse_iterator(i),
 		rend(list),
 		playable);
-	const auto target = (below != end(list))
+	const auto hasBelow = (below != end(list));
+	const auto hasAbove = (above != rend(list));
+	const auto target = (hasBelow
+		&& (!hasAbove
+			|| (below - i) <= (above - std::make_reverse_iterator(i) + 1)))
 		? *below
-		: (above != rend(list))
+		: hasAbove
 		? *above
 		: nullptr;
 	if (target) {
