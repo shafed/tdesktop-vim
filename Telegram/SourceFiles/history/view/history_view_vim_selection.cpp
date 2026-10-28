@@ -146,7 +146,8 @@ Result VimSelection::command(Command command) {
 	case Command::HalfPageDown: scrollPage(view, 0.5); break;
 	case Command::PageUp: scrollPage(view, -1.); break;
 	case Command::PageDown: scrollPage(view, 1.); break;
-	case Command::Open: open(view); break;
+	case Command::Open: open(view, false); break;
+	case Command::OpenNearest: open(view, true); break;
 	case Command::Reactions: showMenu(view, true); break;
 	case Command::Menu: showMenu(view, false); break;
 	case Command::SpeedUp: changeSpeed(1); break;
@@ -355,7 +356,7 @@ bool VimSelection::reselect() {
 	return true;
 }
 
-void VimSelection::open(not_null<Element*> view) {
+void VimSelection::open(not_null<Element*> view, bool nearest) {
 	const auto item = view->data();
 	const auto media = item->media();
 	if (const auto photo = media ? media->photo() : nullptr) {
@@ -376,6 +377,13 @@ void VimSelection::open(not_null<Element*> view) {
 	const auto playable = [](Element *element) {
 		return VimPlayableDocument(element->data()) != nullptr;
 	};
+	const auto unlistened = std::find_if(
+		begin(list),
+		end(list),
+		[&](Element *element) {
+			return element->data()->isIncomingUnreadMedia()
+				&& playable(element);
+		});
 	const auto below = std::find_if(i + 1, end(list), playable);
 	const auto above = std::find_if(
 		std::make_reverse_iterator(i),
@@ -383,9 +391,11 @@ void VimSelection::open(not_null<Element*> view) {
 		playable);
 	const auto hasBelow = (below != end(list));
 	const auto hasAbove = (above != rend(list));
-	const auto target = (hasBelow
-		&& (!hasAbove
-			|| (below - i) <= (above - std::make_reverse_iterator(i) + 1)))
+	const auto target = (!nearest && unlistened != end(list))
+		? *unlistened
+		: (hasBelow
+			&& (!hasAbove
+				|| (below - i) <= (above - std::make_reverse_iterator(i) + 1)))
 		? *below
 		: hasAbove
 		? *above

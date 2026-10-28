@@ -85,7 +85,7 @@ private:
 	void scrollPage(not_null<Element*> view, float64 pages);
 	void selectEdge(bool top);
 	bool reselect();
-	void open(not_null<Element*> view);
+	void open(not_null<Element*> view, bool nearest);
 	void showMenu(not_null<Element*> view, bool reactions);
 	void changeSpeed(int steps);
 	void startVisual(not_null<Element*> view);

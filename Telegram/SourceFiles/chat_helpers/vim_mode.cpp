@@ -443,6 +443,7 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	case 'G': return Command::Bottom;
 	case 'r': return Command::Reply;
 	case 'o': return Command::Open;
+	case 'O': return Command::OpenNearest;
 	case 's': return Command::React;
 	case 'S': return Command::Reactions;
 	case 'R': return Command::Menu;

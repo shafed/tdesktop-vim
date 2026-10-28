@@ -39,7 +39,9 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `e`                 | edit, the field goes to Insert                                                 |
 | `o`, `Enter`        | open photo / video, play voice / audio, open a file                            |
 |                     | without media: pause / resume the voice that is playing; if none is, play      |
-|                     | the nearest voice / audio / video (below on a tie) and move the selection     |
+|                     | the first unlistened voice / round video, else the nearest voice / audio / video |
+|                     | (below on a tie) and move the selection to it                                  |
+| `O`                 | like `o`, but plays the nearest one even if others are unlistened              |
 | `s`                 | toggle the favourite reaction                                                  |
 | `S`                 | full reactions panel: `hjkl` move, `Enter` sets, `/` or `i` search,            |
 |                     | `Esc` in the search returns to the panel, else closes,                         |
