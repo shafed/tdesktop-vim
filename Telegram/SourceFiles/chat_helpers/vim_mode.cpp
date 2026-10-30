@@ -100,6 +100,24 @@ const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
 	return (key == Qt::Key_Return) || (key == Qt::Key_Enter);
 }
 
+[[nodiscard]] float64 PageStep(not_null<QKeyEvent*> e) {
+	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+	if (mods != Qt::ControlModifier) {
+		return 0.;
+	}
+	switch (e->key()) {
+	case Qt::Key_U:
+	case 0x0413: return -0.5; // Cyrillic letters on the Latin keys' places
+	case Qt::Key_D:
+	case 0x0412: return 0.5;
+	case Qt::Key_B:
+	case 0x0418: return -1.;
+	case Qt::Key_F:
+	case 0x0410: return 1.;
+	}
+	return 0.;
+}
+
 [[nodiscard]] Ui::ElasticScroll *FindHistoryScroll(not_null<QWidget*> field) {
 	for (auto w = field->parentWidget(); w; w = w->parentWidget()) {
 		auto result = (Ui::ElasticScroll*)nullptr;
@@ -133,6 +151,9 @@ public:
 
 private:
 	[[nodiscard]] bool firstLineUp(not_null<QKeyEvent*> e) const;
+	[[nodiscard]] QWidget *listFor(QObject *o, QEvent::Type type) const;
+	[[nodiscard]] bool listKey(not_null<QKeyEvent*> e);
+	[[nodiscard]] bool gCommand(QChar latin);
 	void startSelection();
 	[[nodiscard]] bool selectionKey(not_null<QKeyEvent*> e);
 	[[nodiscard]] std::optional<VimMessageCommand> selectionCommand(
@@ -212,7 +233,9 @@ rpl::producer<QString> Handler::statusValue() const {
 bool Handler::eventFilter(QObject *o, QEvent *e) {
 	const auto type = e->type();
 	if (o != _editor.get()) {
-		if (type == QEvent::ShortcutOverride
+		if (listFor(o, type)) {
+			return listKey(static_cast<QKeyEvent*>(e));
+		} else if (type == QEvent::ShortcutOverride
 			&& _editor->hasFocus()
 			&& pageStep(static_cast<QKeyEvent*>(e)) != 0.) {
 			e->accept();
@@ -257,6 +280,9 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 			if (wasG && latin == u'x' && _messages.showHints) {
 				handleInput(u"<Esc>"_q);
 				startHints();
+				return true;
+			} else if (wasG && gCommand(latin)) {
+				handleInput(u"<Esc>"_q);
 				return true;
 			}
 			_normalG = !wasG && !_awaitingChar && (latin == u'g');
@@ -320,6 +346,88 @@ bool Handler::firstLineUp(not_null<QKeyEvent*> e) const {
 	return !cursor.movePosition(QTextCursor::Up);
 }
 
+QWidget *Handler::listFor(QObject *o, QEvent::Type type) const {
+	if ((type != QEvent::KeyPress && type != QEvent::ShortcutOverride)
+		|| !_messages.list
+		|| _field->isVisible()) {
+		return nullptr;
+	}
+	const auto list = _messages.list();
+	return (list && o == list && list->hasFocus()) ? list : nullptr;
+}
+
+bool Handler::listKey(not_null<QKeyEvent*> e) {
+	const auto press = (e->type() == QEvent::KeyPress);
+	if (_hinting) {
+		return hintKey(e);
+	} else if (_messages.focusChats && IsControl(e, Qt::Key_H, 0x0420)) {
+		if (press && _messages.focusChats()) {
+			finishSelection();
+		}
+		e->accept();
+		return true;
+	}
+	const auto key = e->key();
+	const auto plain = !(e->modifiers()
+		& ~(Qt::ShiftModifier | Qt::KeypadModifier));
+	const auto latin = (plain && key != Qt::Key_Escape && !IsEnter(key))
+		? LatinChar(e)
+		: QChar();
+	if (latin == u'/') {
+		if (press) {
+			finishSelection();
+			Shortcuts::Launch(Shortcuts::Command::Search);
+		}
+		e->accept();
+		return true;
+	} else if (_selecting) {
+		return selectionKey(e);
+	} else if (const auto pages = PageStep(e); pages != 0.) {
+		if (press) {
+			scrollHistory(pages);
+		}
+		e->accept();
+		return true;
+	} else if (!latin.isPrint()) {
+		return false;
+	}
+	e->accept();
+	if (!press) {
+		return true;
+	}
+	const auto wasG = std::exchange(_normalG, false);
+	if (wasG && latin == u'x') {
+		startHints();
+	} else if (wasG && latin == u'g') {
+		startSelection();
+		if (_selecting) {
+			runSelection(VimMessageCommand::Top);
+		}
+	} else if (wasG && gCommand(latin)) {
+		return true;
+	} else if (latin == u'g') {
+		_normalG = true;
+	} else {
+		startSelection();
+		if (_selecting && latin != u'j' && latin != u'k') {
+			return selectionKey(e);
+		}
+	}
+	return true;
+}
+
+bool Handler::gCommand(QChar latin) {
+	if (latin == u'i' && _messages.showProfile) {
+		finishSelection();
+		_messages.showProfile();
+		return true;
+	} else if ((latin == u'm' || latin == u'r') && _messages.jumpUnread) {
+		_messages.jumpUnread(latin == u'm');
+		return true;
+	}
+	return false;
+}
+
 void Handler::startSelection() {
 	if (!_selecting && _messages.start()) {
 		_selecting = true;
@@ -328,14 +436,22 @@ void Handler::startSelection() {
 }
 
 bool Handler::enterSelection() {
-	if (!_messages.command || !_field->isVisible()) {
+	const auto list = (_messages.list && !_field->isVisible())
+		? _messages.list()
+		: nullptr;
+	if (!_messages.command
+		|| !(list ? list->isVisible() : _field->isVisible())) {
 		return false;
 	} else if (_selecting) {
 		return true;
 	}
-	_field->setFocus();
-	if (_commandLine || _insert) {
-		handleInput(u"<Esc>"_q);
+	if (list) {
+		list->setFocus();
+	} else {
+		_field->setFocus();
+		if (_commandLine || _insert) {
+			handleInput(u"<Esc>"_q);
+		}
 	}
 	_selectionPrefix = QChar();
 	_selecting = true;
@@ -383,6 +499,16 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 			startHints();
 			e->accept();
 			return true;
+		} else if (plain && prefix == 'g' && gCommand(latin[0])) {
+			e->accept();
+			return true;
+		} else if (plain
+			&& latin[0] >= '1'
+			&& latin[0] <= '9'
+			&& _messages.toggleReaction) {
+			_messages.toggleReaction(latin[0].unicode() - '1');
+			e->accept();
+			return true;
 		} else if (plain && prefix == 'y' && latin[0] == 'i') {
 			command = Command::CopyImage;
 		} else if (plain && u"gdy"_q.contains(latin[0])) {
@@ -405,7 +531,7 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 		runSelection(*command);
 	} else if (leave) {
 		finishSelection();
-		if (latin == u"i"_q) {
+		if (latin == u"i"_q && _field->isVisible()) {
 			handleInput(u"i"_q);
 		}
 	}
@@ -464,7 +590,9 @@ void Handler::runSelection(VimMessageCommand command) {
 	case VimMessageResult::Leave: finishSelection(); break;
 	case VimMessageResult::Insert:
 		finishSelection();
-		handleInput(u"<Esc>A"_q);
+		if (_field->isVisible()) {
+			handleInput(u"<Esc>A"_q);
+		}
 		break;
 	}
 }
@@ -518,22 +646,7 @@ bool Handler::routeToVim(not_null<QKeyEvent*> e) {
 }
 
 float64 Handler::pageStep(not_null<QKeyEvent*> e) const {
-	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
-	if ((!_selecting && (_insert || _commandLine))
-		|| mods != Qt::ControlModifier) {
-		return 0.;
-	}
-	switch (e->key()) {
-	case Qt::Key_U:
-	case 0x0413: return -0.5; // Cyrillic letters on the Latin keys' places
-	case Qt::Key_D:
-	case 0x0412: return 0.5;
-	case Qt::Key_B:
-	case 0x0418: return -1.;
-	case Qt::Key_F:
-	case 0x0410: return 1.;
-	}
-	return 0.;
+	return (!_selecting && (_insert || _commandLine)) ? 0. : PageStep(e);
 }
 
 void Handler::scrollHistory(float64 pages) {

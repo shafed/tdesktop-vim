@@ -3975,6 +3975,20 @@ void ListWidget::vimFinishSelection() {
 	_vim.finish();
 }
 
+void ListWidget::vimSelectJumped(not_null<HistoryItem*> item) {
+	_vim.selectJumped(item);
+}
+
+bool ListWidget::vimToggleReaction(int index) {
+	return _vim.toggleReaction(index);
+}
+
+bool ListWidget::vimShowReactPremiumError(
+		not_null<HistoryItem*> item,
+		const Data::ReactionId &id) {
+	return _delegate->listShowReactPremiumError(item, id);
+}
+
 std::vector<Element*> ListWidget::vimAccessible() const {
 	return accessibleElements();
 }

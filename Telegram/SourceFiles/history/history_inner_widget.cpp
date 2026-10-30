@@ -6293,6 +6293,20 @@ void HistoryInner::vimFinishSelection() {
 	_vim.finish();
 }
 
+void HistoryInner::vimSelectJumped(not_null<HistoryItem*> item) {
+	_vim.selectJumped(item);
+}
+
+bool HistoryInner::vimToggleReaction(int index) {
+	return _vim.toggleReaction(index);
+}
+
+bool HistoryInner::vimShowReactPremiumError(
+		not_null<HistoryItem*> item,
+		const Data::ReactionId &id) {
+	return Window::ShowReactPremiumError(_controller, item, id);
+}
+
 std::vector<HistoryView::Element*> HistoryInner::vimAccessible() const {
 	return accessibleElements();
 }

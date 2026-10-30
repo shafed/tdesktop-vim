@@ -192,6 +192,7 @@ public:
 	void setInnerFocus();
 	bool vimFocusChats();
 	bool vimFocusChat();
+	bool vimFocusProfile();
 
 	bool contentOverlapped(const QRect &globalRect);
 

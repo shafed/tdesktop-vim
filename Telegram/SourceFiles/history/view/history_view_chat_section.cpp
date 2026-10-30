@@ -1586,6 +1586,24 @@ void ChatWidget::setupComposeControls() {
 		.focusChats = [=] {
 			return controller()->content()->vimFocusChats();
 		},
+		.list = [=]() -> QWidget* { return _inner.data(); },
+		.showProfile = [=] {
+			if (!controller()->content()->vimFocusProfile()) {
+				_topBar->infoClicked();
+				controller()->content()->vimFocusProfile();
+			}
+			return true;
+		},
+		.jumpUnread = [=](bool mentions) {
+			const auto item = _cornerButtons.vimJumpUnread(mentions);
+			if (item && _inner) {
+				_inner->vimSelectJumped(item);
+			}
+			return (item != nullptr);
+		},
+		.toggleReaction = [=](int index) {
+			return _inner && _inner->vimToggleReaction(index);
+		},
 	});
 	_inner->setVimEnterSelection([=] {
 		return _composeControls->enterVimMessageSelection();

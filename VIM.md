@@ -19,6 +19,8 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 | `Ctrl+H`              | go to the chat list, the chat stays open                |
 | `gx`                  | letters at the visible links, mentions and hashtags;    |
 |                       | type one to open it, `Esc` cancels                      |
+| `gi`                  | open the chat's profile and move into it                |
+| `gm` / `gr`           | jump to the next unread mention / reaction to you       |
 | `k` on the first line | enter message selection on the last message on screen   |
 | click on a message    | enter message selection on the clicked message          |
 
@@ -43,11 +45,14 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 |                     | (below on a tie) and move the selection to it                                  |
 | `O`                 | like `o`, but plays the nearest one even if others are unlistened              |
 | `s`                 | toggle the favourite reaction                                                  |
+| `1`-`9`             | toggle the N-th reaction already on the message, counted as shown (no Stars)   |
 | `S`                 | full reactions panel: `hjkl` move, `Enter` sets, `/` or `i` search,            |
 |                     | `Esc` in the search returns to the panel, else closes,                         |
 |                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `Ctrl+H` / `Ctrl+L` previous / next set |
 | `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
 | `gx`                | letters at the visible links, mentions and hashtags; type one to open it       |
+| `gi`                | open the chat's profile and move into it                                       |
+| `gm` / `gr`         | jump to the next unread mention / reaction to you, the selection follows       |
 | `yy`                | copy the text                                                                  |
 | `yi`                | copy the image (photo, album or link preview)                                  |
 |                     | `yy` does it too when the message has no text                                  |
@@ -61,6 +66,34 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `Ctrl+H`            | go to the chat list, the chat stays open                                       |
 | `Esc`               | back to the field in Normal                                                    |
 | `i`                 | back to the field in Insert                                                    |
+
+## Chats you cannot write to
+
+In a channel you only read (or any chat without a message field) the keys
+work on the messages directly: `j`, `k` or any selection key selects the last
+message on screen and goes on as in message selection; `Ctrl+D` / `Ctrl+U` /
+`Ctrl+F` / `Ctrl+B` scroll, `/` searches, `gx`, `gi`, `gm`, `gr` and
+`Ctrl+H` work as in the field. `Esc` drops the selection, `Esc` again closes
+the chat.
+
+## Profile
+
+`gi` opens the profile of the open chat (a topic's profile in a topic) and
+puts the keys there; if the profile column is already open, it only moves
+there. The selected row is tinted.
+
+| Key                 | Action                                                           |
+| ------------------- | ---------------------------------------------------------------- |
+| `j` / `k`           | next / previous row or button (actions, media, links, ...)       |
+|                     | where there are no rows (media lists) they scroll                |
+| `Ctrl+D` / `Ctrl+U` | half a page down / up                                            |
+| `gg` / `G`          | first / last row                                                 |
+| `l`, `o`, `Enter`   | press the row                                                    |
+| `h`, `Esc`          | back: out of a media list, else close the profile, to the chat   |
+| `Ctrl+H`            | to the chat, the profile column stays open (a popup closes)      |
+| `/`, `i`            | in a list with a search field: type the query, `Esc` returns     |
+
+Members of a group are not rows yet: they scroll with `Ctrl+D` / `Ctrl+U`.
 
 ## Chat list
 

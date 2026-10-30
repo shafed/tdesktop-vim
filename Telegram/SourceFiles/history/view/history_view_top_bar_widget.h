@@ -53,6 +53,8 @@ class SendActionPainter;
 
 class TopBarWidget final : public Ui::RpWidget {
 public:
+	void infoClicked();
+
 	struct SelectedState {
 		bool textSelected = false;
 		int count = 0;
@@ -203,7 +205,6 @@ private:
 	void updateOnlineDisplayTimer();
 	void updateOnlineDisplayIn(crl::time timeout);
 
-	void infoClicked();
 	void backClicked();
 
 	void refreshUnreadBadge();

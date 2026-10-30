@@ -496,6 +496,8 @@ public:
 	bool vimShowHints();
 	bool vimHintKey(QChar key);
 	void vimFinishSelection();
+	void vimSelectJumped(not_null<HistoryItem*> item);
+	bool vimToggleReaction(int index);
 	void setVimEnterSelection(Fn<bool()> callback);
 
 
@@ -668,6 +670,9 @@ private:
 	Ui::PopupMenu *vimShowMenu(QPoint position) override;
 	void vimToast(const QString &text) override;
 	void vimSetSelected(not_null<Element*> view, bool selected) override;
+	bool vimShowReactPremiumError(
+		not_null<HistoryItem*> item,
+		const Data::ReactionId &id) override;
 	not_null<QWidget*> vimWidget() override;
 	ChatHelpers::VimMessageResult vimAct(
 		ChatHelpers::VimMessageCommand command,

@@ -57,6 +57,10 @@ struct VimMessageSelection {
 	Fn<bool()> showHints;
 	Fn<bool(QChar key)> hintKey;
 	Fn<bool()> focusChats;
+	Fn<QWidget*()> list;
+	Fn<bool()> showProfile;
+	Fn<bool(bool mentions)> jumpUnread;
+	Fn<bool(int index)> toggleReaction;
 };
 
 enum class VimListAction {

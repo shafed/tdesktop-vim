@@ -9,6 +9,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "chat_helpers/vim_mode.h"
 
+namespace Data {
+struct ReactionId;
+} // namespace Data
+
 namespace Ui {
 class PopupMenu;
 } // namespace Ui
@@ -40,6 +44,9 @@ public:
 	virtual Ui::PopupMenu *vimShowMenu(QPoint position) = 0;
 	virtual void vimToast(const QString &text) = 0;
 	virtual void vimSetSelected(not_null<Element*> view, bool selected) = 0;
+	[[nodiscard]] virtual bool vimShowReactPremiumError(
+		not_null<HistoryItem*> item,
+		const Data::ReactionId &id) = 0;
 	[[nodiscard]] virtual not_null<QWidget*> vimWidget() = 0;
 
 	// Runs the commands that act on the message itself: reply, copy, etc.
@@ -61,6 +68,8 @@ public:
 	[[nodiscard]] bool pendingEdge() const;
 
 	bool selectLast();
+	void selectJumped(not_null<HistoryItem*> item);
+	bool toggleReaction(int index);
 	ChatHelpers::VimMessageResult command(
 		ChatHelpers::VimMessageCommand command);
 	void finish();
@@ -96,6 +105,7 @@ private:
 	HistoryItem *_item = nullptr;
 	int _top = -1;
 	Edge _pendingEdge = Edge::None;
+	HistoryItem *_pendingItem = nullptr;
 	HistoryItem *_visualAnchor = nullptr;
 	std::vector<HistoryItem*> _visualItems;
 	std::unique_ptr<VimLinkHints> _hints;

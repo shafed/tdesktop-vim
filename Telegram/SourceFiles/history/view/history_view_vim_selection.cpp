@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_document.h"
 #include "data/data_groups.h"
 #include "data/data_media_types.h"
+#include "data/data_message_reactions.h"
 #include "data/data_session.h"
 #include "data/data_web_page.h"
 #include "history/view/history_view_element.h"
@@ -22,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/audio/media_audio.h"
 #include "media/player/media_player_instance.h"
 #include "media/media_common.h"
+#include "ui/effects/reaction_fly_animation.h"
 
 namespace HistoryView {
 namespace {
@@ -72,6 +74,33 @@ constexpr auto kSpeedStep = 0.25;
 	return speed;
 }
 
+[[nodiscard]] std::vector<Data::ReactionId> ShownReactions(
+		not_null<HistoryItem*> item) {
+	auto list = item->reactionsWithLocal();
+	list.erase(ranges::remove_if(list, [](const Data::MessageReaction &r) {
+		return r.id.paid();
+	}), end(list));
+	const auto &all = item->history()->owner().reactions().list(
+		Data::Reactions::Type::All);
+	const auto order = [&](const Data::ReactionId &id) {
+		return ranges::find(all, id, &Data::Reaction::id) - begin(all);
+	};
+	if (!item->reactionsAreTags()) {
+		ranges::stable_sort(list, [&](
+				const Data::MessageReaction &a,
+				const Data::MessageReaction &b) {
+			const auto acount = a.count - (a.my ? 1 : 0);
+			const auto bcount = b.count - (b.my ? 1 : 0);
+			return (acount != bcount)
+				? (acount > bcount)
+				: (order(a.id) < order(b.id));
+		});
+	}
+	return list
+		| ranges::views::transform(&Data::MessageReaction::id)
+		| ranges::to_vector;
+}
+
 } // namespace
 
 VimSelection::VimSelection(not_null<VimSelectionDelegate*> delegate)
@@ -85,7 +114,7 @@ HistoryItem *VimSelection::item() const {
 }
 
 bool VimSelection::pendingEdge() const {
-	return (_pendingEdge != Edge::None);
+	return (_pendingEdge != Edge::None) || _pendingItem;
 }
 
 std::vector<Element*> VimSelection::elements() const {
@@ -114,6 +143,38 @@ bool VimSelection::selectLast() {
 		}
 	}
 	select(target);
+	return true;
+}
+
+void VimSelection::selectJumped(not_null<HistoryItem*> item) {
+	if (_item) {
+		_pendingEdge = Edge::None;
+		_pendingItem = item;
+		applyPendingEdge();
+	}
+}
+
+bool VimSelection::toggleReaction(int index) {
+	const auto view = _delegate->vimViewFor(_item);
+	if (!view) {
+		return false;
+	}
+	const auto item = view->data();
+	const auto list = ShownReactions(item);
+	if (index < 0 || index >= int(list.size())) {
+		return false;
+	}
+	const auto &id = list[index];
+	const auto chosen = ranges::contains(item->chosenReactions(), id);
+	if (!chosen && _delegate->vimShowReactPremiumError(item, id)) {
+		return false;
+	}
+	item->toggleReaction(id, HistoryReactionSource::Existing);
+	if (!chosen) {
+		if (const auto now = _delegate->vimViewFor(item)) {
+			now->animateReaction({ .id = id });
+		}
+	}
 	return true;
 }
 
@@ -177,6 +238,7 @@ void VimSelection::finish() {
 	stopVisual(false);
 	_top = -1;
 	_pendingEdge = Edge::None;
+	_pendingItem = nullptr;
 	if (const auto view = _delegate->vimViewFor(base::take(_item))) {
 		_delegate->vimRepaint(view);
 	}
@@ -189,7 +251,14 @@ void VimSelection::selectByClick(not_null<Element*> view) {
 }
 
 void VimSelection::applyPendingEdge() {
-	if (_pendingEdge == Edge::None) {
+	if (_pendingItem) {
+		const auto view = _delegate->vimViewFor(_pendingItem);
+		if (view && _delegate->vimTop(view) >= 0) {
+			_pendingItem = nullptr;
+			mark(view);
+		}
+		return;
+	} else if (_pendingEdge == Edge::None) {
 		return;
 	}
 	const auto top = (_pendingEdge == Edge::Top);
@@ -204,6 +273,9 @@ void VimSelection::applyPendingEdge() {
 void VimSelection::itemRemoved(not_null<const HistoryItem*> item) {
 	if (_item == item) {
 		_item = nullptr;
+	}
+	if (_pendingItem == item) {
+		_pendingItem = nullptr;
 	}
 	if (_visualAnchor == item) {
 		stopVisual(false);
