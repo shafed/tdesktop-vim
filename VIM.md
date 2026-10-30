@@ -1,6 +1,6 @@
 # Telegram Desktop with Vim keys
 
-A fork of Telegram Desktop 7.3.3 (branch `vim`). The message field runs
+A fork of Telegram Desktop 7.3.3 (branch `main`). The message field runs
 [FakeVim](https://github.com/hluk/FakeVim); messages, the chat list and the
 forward box are driven by Vim-style keys. Russian (ЙЦУКЕН) layout works:
 keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
