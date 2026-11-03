@@ -23,49 +23,51 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 | `gm` / `gr`           | jump to the next unread mention / reaction to you       |
 | `k` on the first line | enter message selection on the last message on screen   |
 | click on a message    | enter message selection on the clicked message          |
+| `r` with text selected | reply quoting the selected part of the message          |
 
 A chat opens with the field in Normal; after sending it stays in Insert.
+Replying or editing with the mouse also puts the field in Insert.
 The click is a plain left click on the message's text or empty space;
 links, media, buttons and dragging keep their usual behaviour.
 User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 
 ## Message selection
 
-| Key                 | Action                                                                         |
-| ------------------- | ------------------------------------------------------------------------------ |
-| `j` / `k`           | next / previous message (`j` on the last one returns to the field)             |
-| `Ctrl+D` / `Ctrl+U` | half a page down / up                                                          |
-| `Ctrl+F` / `Ctrl+B` | a page down / up                                                               |
-| `gg` / `G`          | first / last message of the chat (loads history if needed)                     |
-| `r`                 | reply, the field goes to Insert                                                |
-| `e`                 | edit, the field goes to Insert                                                 |
-| `o`, `Enter`        | open photo / video, play voice / audio, open a file                            |
-|                     | without media: pause / resume the voice that is playing; if none is, play      |
-|                     | the first unlistened voice / round video, else the nearest voice / audio / video |
-|                     | (below on a tie) and move the selection to it                                  |
-| `O`                 | like `o`, but plays the nearest one even if others are unlistened              |
-| `s`                 | toggle the favourite reaction                                                  |
-| `1`-`9`             | toggle the N-th reaction already on the message, counted as shown (no Stars)   |
-| `S`                 | full reactions panel: `hjkl` move, `Enter` sets, `/` or `i` search,            |
-|                     | `Esc` in the search returns to the panel, else closes,                         |
+| Key                 | Action                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `j` / `k`           | next / previous message (`j` on the last one returns to the field)                 |
+| `Ctrl+D` / `Ctrl+U` | half a page down / up                                                              |
+| `Ctrl+F` / `Ctrl+B` | a page down / up                                                                   |
+| `gg` / `G`          | first / last message of the chat (loads history if needed)                         |
+| `r`                 | reply, the field goes to Insert                                                    |
+| `e`                 | edit, the field goes to Insert                                                     |
+| `o`, `Enter`        | open photo / video, play voice / audio, open a file                                |
+|                     | without media: pause / resume the voice that is playing; if none is, play          |
+|                     | the first unlistened voice / round video, else the nearest voice / audio / video   |
+|                     | (below on a tie) and move the selection to it                                      |
+| `O`                 | like `o`, but plays the nearest one even if others are unlistened                  |
+| `s`                 | toggle the favourite reaction                                                      |
+| `1`-`9`             | toggle the N-th reaction already on the message, counted as shown (no Stars)       |
+| `S`                 | full reactions panel: `hjkl` move, `Enter` sets, `/` or `i` search,                |
+|                     | `Esc` in the search returns to the panel, else closes,                             |
 |                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `Ctrl+H` / `Ctrl+L` previous / next set |
-| `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip |
-| `gx`                | letters at the visible links, mentions and hashtags; type one to open it       |
-| `gi`                | open the chat's profile and move into it                                       |
-| `gm` / `gr`         | jump to the next unread mention / reaction to you, the selection follows       |
-| `yy`                | copy the text                                                                  |
-| `yi`                | copy the image (photo, album or link preview)                                  |
-|                     | `yy` does it too when the message has no text                                  |
-| `dd`                | delete (with confirmation)                                                     |
-| `f`                 | forward                                                                        |
-| `p`                 | pin / unpin (with confirmation)                                                |
-| `v`                 | visual: `j` / `k`, pages, `gg` / `G` select every message up to the cursor;    |
-|                     | `f`, `dd`, `yy` act on the selection; `v` again or `Esc` drops it              |
-| `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x             |
-| `=`                 | reset the playback speed to 1x                                                 |
-| `Ctrl+H`            | go to the chat list, the chat stays open                                       |
-| `Esc`               | back to the field in Normal                                                    |
-| `i`                 | back to the field in Insert                                                    |
+| `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip     |
+| `gx`                | letters at the visible links, mentions and hashtags; type one to open it           |
+| `gi`                | open the chat's profile and move into it                                           |
+| `gm` / `gr`         | jump to the next unread mention / reaction to you, the selection follows           |
+| `yy`                | copy the text                                                                      |
+| `yi`                | copy the image (photo, album or link preview)                                      |
+|                     | `yy` does it too when the message has no text                                      |
+| `dd`                | delete (with confirmation)                                                         |
+| `f`                 | forward                                                                            |
+| `p`                 | pin / unpin (with confirmation)                                                    |
+| `v`                 | visual: `j` / `k`, pages, `gg` / `G` select every message up to the cursor;        |
+|                     | `f`, `dd`, `yy` act on the selection; `v` again or `Esc` drops it                  |
+| `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x                 |
+| `=`                 | reset the playback speed to 1x                                                     |
+| `Ctrl+H`            | go to the chat list, the chat stays open                                           |
+| `Esc`               | back to the field in Normal                                                        |
+| `i`                 | back to the field in Insert                                                        |
 
 ## Chats you cannot write to
 
@@ -82,16 +84,16 @@ the chat.
 puts the keys there; if the profile column is already open, it only moves
 there. The selected row is tinted.
 
-| Key                 | Action                                                           |
-| ------------------- | ---------------------------------------------------------------- |
-| `j` / `k`           | next / previous row or button (actions, media, links, ...)       |
-|                     | where there are no rows (media lists) they scroll                |
-| `Ctrl+D` / `Ctrl+U` | half a page down / up                                            |
-| `gg` / `G`          | first / last row                                                 |
-| `l`, `o`, `Enter`   | press the row                                                    |
-| `h`, `Esc`          | back: out of a media list, else close the profile, to the chat   |
-| `Ctrl+H`            | to the chat, the profile column stays open (a popup closes)      |
-| `/`, `i`            | in a list with a search field: type the query, `Esc` returns     |
+| Key                 | Action                                                         |
+| ------------------- | -------------------------------------------------------------- |
+| `j` / `k`           | next / previous row or button (actions, media, links, ...)     |
+|                     | where there are no rows (media lists) they scroll              |
+| `Ctrl+D` / `Ctrl+U` | half a page down / up                                          |
+| `gg` / `G`          | first / last row                                               |
+| `l`, `o`, `Enter`   | press the row                                                  |
+| `h`, `Esc`          | back: out of a media list, else close the profile, to the chat |
+| `Ctrl+H`            | to the chat, the profile column stays open (a popup closes)    |
+| `/`, `i`            | in a list with a search field: type the query, `Esc` returns   |
 
 Members of a group are not rows yet: they scroll with `Ctrl+D` / `Ctrl+U`.
 

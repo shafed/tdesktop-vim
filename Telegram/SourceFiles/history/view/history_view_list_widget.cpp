@@ -3874,6 +3874,19 @@ void ListWidget::keyPressEvent(QKeyEvent *e) {
 #endif // Q_OS_MAC
 	} else if (e == QKeySequence::Delete || key == Qt::Key_Backspace) {
 		_delegate->listDeleteRequest();
+	} else if (hasSelectedText() && IsQuoteReplyKey(e)) {
+		const auto view = viewForItem(_selectedTextItem);
+		const auto selected = view
+			? view->selectedReplyQuote(_selectedTextSelection)
+			: SelectedQuote();
+		if (selected) {
+			replyToMessageRequestNotify({
+				.messageId = selected.item->fullId(),
+				.quote = selected.highlight.quote,
+				.quoteOffset = selected.highlight.quoteOffset,
+				.richQuote = selected.highlight.richQuote,
+			});
+		}
 	} else if (KeyboardTextSelection::IsExtendKey(key)
 		&& (e->modifiers() & Qt::ShiftModifier)
 		&& hasSelectedText()) {

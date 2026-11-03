@@ -549,6 +549,13 @@ void VimSelection::changeSpeed(int steps) {
 	_delegate->vimToast(u"%1x"_q.arg(ChangePlaybackSpeed(steps)));
 }
 
+bool IsQuoteReplyKey(not_null<QKeyEvent*> e) {
+	return !(e->modifiers() & ~(Qt::KeypadModifier | Qt::ShiftModifier))
+		&& (e->key() == Qt::Key_R
+			|| e->text() == u"к"_q
+			|| e->text() == u"К"_q);
+}
+
 DocumentData *VimPlayableDocument(not_null<HistoryItem*> item) {
 	const auto media = item->media();
 	const auto document = media ? media->document() : nullptr;

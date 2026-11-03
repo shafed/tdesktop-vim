@@ -10568,6 +10568,7 @@ void HistoryWidget::setReplyFieldsFromProcessing() {
 
 	saveDraftWithTextNow();
 	setInnerFocus();
+	ChatHelpers::EnterVimInsert(_field);
 }
 
 void HistoryWidget::editMessage(
@@ -10640,6 +10641,7 @@ void HistoryWidget::editMessage(
 
 	saveDraftWithTextNow();
 	setInnerFocus();
+	ChatHelpers::EnterVimInsert(_field);
 }
 
 void HistoryWidget::fillSenderUserpicMenu(

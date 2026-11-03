@@ -4422,6 +4422,17 @@ void HistoryInner::keyPressEvent(QKeyEvent *e) {
 			&& selectedState.canDeleteCount == selectedState.count) {
 			_widget->confirmDeleteSelected();
 		}
+	} else if (hasSelectedText() && HistoryView::IsQuoteReplyKey(e)) {
+		const auto selected = selectedQuote(_selectedTextItem);
+		if (selected) {
+			_widget->replyToMessage({
+				.messageId = selected.item->fullId(),
+				.quote = selected.highlight.quote,
+				.quoteOffset = selected.highlight.quoteOffset,
+				.richQuote = selected.highlight.richQuote,
+			});
+			_widget->clearSelected();
+		}
 	} else if (HistoryView::KeyboardTextSelection::IsExtendKey(e->key())
 		&& (e->modifiers() & Qt::ShiftModifier)
 		&& hasSelectedText()) {

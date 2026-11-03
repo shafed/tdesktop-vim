@@ -101,5 +101,6 @@ void FinishVimMessageSelection(not_null<Ui::InputField*> field);
 void ResetVimMode(not_null<Ui::InputField*> field);
 [[nodiscard]] bool EnterVimMessageSelection(
 	not_null<Ui::InputField*> field);
+void EnterVimInsert(not_null<Ui::InputField*> field);
 
 } // namespace ChatHelpers

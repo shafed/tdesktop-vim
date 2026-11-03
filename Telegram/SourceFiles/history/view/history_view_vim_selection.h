@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "chat_helpers/vim_mode.h"
 
+class QKeyEvent;
+
 namespace Data {
 struct ReactionId;
 } // namespace Data
@@ -112,6 +114,7 @@ private:
 
 };
 
+[[nodiscard]] bool IsQuoteReplyKey(not_null<QKeyEvent*> e);
 [[nodiscard]] DocumentData *VimPlayableDocument(not_null<HistoryItem*> item);
 [[nodiscard]] std::pair<PhotoData*, HistoryItem*> VimMessagePhoto(
 	not_null<HistoryItem*> item);

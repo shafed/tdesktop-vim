@@ -146,6 +146,7 @@ public:
 
 	void setMessageSelection(VimMessageSelection selection);
 	[[nodiscard]] bool enterSelection();
+	void enterInsert();
 	void finishSelection();
 	void reset();
 
@@ -457,6 +458,13 @@ bool Handler::enterSelection() {
 	_selecting = true;
 	updateCursorWidth();
 	return true;
+}
+
+void Handler::enterInsert() {
+	finishSelection();
+	if (!_insert && !_commandLine && _field->isVisible()) {
+		handleInput(u"<Esc>A"_q);
+	}
 }
 
 void Handler::reset() {
@@ -943,6 +951,15 @@ bool EnterVimMessageSelection(not_null<Ui::InputField*> field) {
 		return static_cast<Handler*>(handler)->enterSelection();
 	}
 	return false;
+}
+
+void EnterVimInsert(not_null<Ui::InputField*> field) {
+	const auto editor = field->rawTextEdit();
+	if (const auto handler = editor->findChild<FakeVimHandler*>(
+			QString(),
+			Qt::FindDirectChildrenOnly)) {
+		static_cast<Handler*>(handler)->enterInsert();
+	}
 }
 
 } // namespace ChatHelpers
