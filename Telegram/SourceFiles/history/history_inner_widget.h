@@ -308,6 +308,7 @@ public:
 	[[nodiscard]] bool vimActive() const;
 	bool vimHintKey(QChar key);
 	void vimFinishSelection();
+	[[nodiscard]] bool vimTextSelected() const;
 	void vimSelectJumped(not_null<HistoryItem*> item);
 	bool vimToggleReaction(int index);
 
@@ -372,6 +373,8 @@ private:
 	void vimCopy(not_null<Element*> view);
 	void vimDelete(not_null<HistoryItem*> item);
 	bool vimEdit(not_null<Element*> view);
+	bool vimSelectText(not_null<Element*> view);
+	void vimTextKey(HistoryView::VimTextKey key);
 	void vimForward(not_null<HistoryItem*> item);
 	void vimPin(not_null<HistoryItem*> item);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);

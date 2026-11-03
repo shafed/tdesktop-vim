@@ -368,6 +368,10 @@ bool Handler::listKey(not_null<QKeyEvent*> e) {
 		e->accept();
 		return true;
 	}
+	if (_messages.textSelected && _messages.textSelected()) {
+		finishSelection();
+		return false;
+	}
 	const auto key = e->key();
 	const auto plain = !(e->modifiers()
 		& ~(Qt::ShiftModifier | Qt::KeypadModifier));
@@ -585,6 +589,7 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	case 'f': return Command::Forward;
 	case 'p': return Command::Pin;
 	case 'v': return Command::Select;
+	case 'V': return Command::SelectText;
 	case '>': return Command::SpeedUp;
 	case '<': return Command::SpeedDown;
 	case '=': return Command::SpeedReset;
@@ -905,6 +910,10 @@ void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list) {
 
 	};
 	new Filter(owner, std::move(list));
+}
+
+QChar VimLatinChar(not_null<QKeyEvent*> e) {
+	return LatinChar(e);
 }
 
 void InitVimMode(not_null<Ui::InputField*> field) {

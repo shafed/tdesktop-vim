@@ -23,7 +23,6 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 | `gm` / `gr`           | jump to the next unread mention / reaction to you       |
 | `k` on the first line | enter message selection on the last message on screen   |
 | click on a message    | enter message selection on the clicked message          |
-| `r` with text selected | reply quoting the selected part of the message          |
 
 A chat opens with the field in Normal; after sending it stays in Insert.
 Replying or editing with the mouse also puts the field in Insert.
@@ -63,11 +62,27 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `p`                 | pin / unpin (with confirmation)                                                    |
 | `v`                 | visual: `j` / `k`, pages, `gg` / `G` select every message up to the cursor;        |
 |                     | `f`, `dd`, `yy` act on the selection; `v` again or `Esc` drops it                  |
+| `V`                 | select the message's text and go on in text selection (below)                      |
 | `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x                 |
 | `=`                 | reset the playback speed to 1x                                                     |
 | `Ctrl+H`            | go to the chat list, the chat stays open                                           |
 | `Esc`               | back to the field in Normal                                                        |
 | `i`                 | back to the field in Insert                                                        |
+
+## Text selection
+
+Starts with `V` on a message, or with a mouse selection inside one. It is
+Vim's visual mode inside one message: the start stays, the end moves.
+
+| Key                 | Action                                                     |
+| ------------------- | ---------------------------------------------------------- |
+| `h` / `l`           | end one letter left / right                                |
+| `b` / `w`, `e`      | end one word left / right                                  |
+| `0`, `^` / `$`      | end to the start / end of the text                         |
+| `o`                 | swap the ends, so the start moves next                     |
+| `r`                 | reply quoting the selected part, the field goes to Insert  |
+| `y`                 | copy the selected part, back to message selection          |
+| `Esc`               | drop the selection                                         |
 
 ## Chats you cannot write to
 

@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_web_page.h"
 #include "history/view/history_view_element.h"
+#include "history/view/history_view_keyboard_text_selection.h"
 #include "history/view/history_view_vim_hints.h"
 #include "history/view/reactions/history_view_reactions_selector.h"
 #include "history/history.h"
@@ -549,11 +550,49 @@ void VimSelection::changeSpeed(int steps) {
 	_delegate->vimToast(u"%1x"_q.arg(ChangePlaybackSpeed(steps)));
 }
 
-bool IsQuoteReplyKey(not_null<QKeyEvent*> e) {
-	return !(e->modifiers() & ~(Qt::KeypadModifier | Qt::ShiftModifier))
-		&& (e->key() == Qt::Key_R
-			|| e->text() == u"к"_q
-			|| e->text() == u"К"_q);
+VimTextKey VimTextSelectionKey(not_null<QKeyEvent*> e) {
+	if (e->modifiers() & ~(Qt::KeypadModifier | Qt::ShiftModifier)) {
+		return VimTextKey::None;
+	}
+	switch (ChatHelpers::VimLatinChar(e).unicode()) {
+	case 'h': return VimTextKey::Left;
+	case 'l': return VimTextKey::Right;
+	case 'b': return VimTextKey::WordLeft;
+	case 'w':
+	case 'e': return VimTextKey::WordRight;
+	case '0':
+	case '^': return VimTextKey::Home;
+	case '$': return VimTextKey::End;
+	case 'o': return VimTextKey::Swap;
+	case 'r': return VimTextKey::Quote;
+	case 'y': return VimTextKey::Copy;
+	}
+	return VimTextKey::None;
+}
+
+std::optional<MessageSelection> VimMoveTextSelection(
+		KeyboardTextSelection &keys,
+		not_null<Element*> view,
+		const MessageSelection &current,
+		VimTextKey key) {
+#ifdef Q_OS_MAC
+	const auto word = Qt::AltModifier;
+#else // Q_OS_MAC
+	const auto word = Qt::ControlModifier;
+#endif // Q_OS_MAC
+	const auto move = [&](int code, Qt::KeyboardModifiers modifiers) {
+		return keys.extend(view, current, code, modifiers);
+	};
+	switch (key) {
+	case VimTextKey::Left: return move(Qt::Key_Left, {});
+	case VimTextKey::Right: return move(Qt::Key_Right, {});
+	case VimTextKey::WordLeft: return move(Qt::Key_Left, word);
+	case VimTextKey::WordRight: return move(Qt::Key_Right, word);
+	case VimTextKey::Home: return move(Qt::Key_Home, {});
+	case VimTextKey::End: return move(Qt::Key_End, {});
+	case VimTextKey::Swap: return keys.swap(view, current);
+	default: return std::nullopt;
+	}
 }
 
 DocumentData *VimPlayableDocument(not_null<HistoryItem*> item) {

@@ -1604,6 +1604,7 @@ void ChatWidget::setupComposeControls() {
 		.toggleReaction = [=](int index) {
 			return _inner && _inner->vimToggleReaction(index);
 		},
+		.textSelected = [=] { return _inner && _inner->vimTextSelected(); },
 	});
 	_inner->setVimEnterSelection([=] {
 		return _composeControls->enterVimMessageSelection();

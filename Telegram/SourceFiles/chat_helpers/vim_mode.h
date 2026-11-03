@@ -41,6 +41,7 @@ enum class VimMessageCommand {
 	SpeedDown,
 	SpeedReset,
 	CopyImage,
+	SelectText,
 	Cancel,
 };
 
@@ -61,6 +62,7 @@ struct VimMessageSelection {
 	Fn<bool()> showProfile;
 	Fn<bool(bool mentions)> jumpUnread;
 	Fn<bool(int index)> toggleReaction;
+	Fn<bool()> textSelected;
 };
 
 enum class VimListAction {
@@ -92,6 +94,7 @@ struct VimSearchList {
 	Fn<void(VimListAction)> act;
 };
 
+[[nodiscard]] QChar VimLatinChar(not_null<QKeyEvent*> e);
 void InitVimMode(not_null<Ui::InputField*> field);
 void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list);
 void SetVimMessageSelection(

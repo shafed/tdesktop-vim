@@ -3874,19 +3874,11 @@ void ListWidget::keyPressEvent(QKeyEvent *e) {
 #endif // Q_OS_MAC
 	} else if (e == QKeySequence::Delete || key == Qt::Key_Backspace) {
 		_delegate->listDeleteRequest();
-	} else if (hasSelectedText() && IsQuoteReplyKey(e)) {
-		const auto view = viewForItem(_selectedTextItem);
-		const auto selected = view
-			? view->selectedReplyQuote(_selectedTextSelection)
-			: SelectedQuote();
-		if (selected) {
-			replyToMessageRequestNotify({
-				.messageId = selected.item->fullId(),
-				.quote = selected.highlight.quote,
-				.quoteOffset = selected.highlight.quoteOffset,
-				.richQuote = selected.highlight.richQuote,
-			});
-		}
+	} else if (const auto vimKey = hasSelectedText()
+			? VimTextSelectionKey(e)
+			: VimTextKey::None
+		; vimKey != VimTextKey::None) {
+		vimTextKey(vimKey);
 	} else if (KeyboardTextSelection::IsExtendKey(key)
 		&& (e->modifiers() & Qt::ShiftModifier)
 		&& hasSelectedText()) {
@@ -3986,6 +3978,55 @@ bool ListWidget::vimHintKey(QChar key) {
 
 void ListWidget::vimFinishSelection() {
 	_vim.finish();
+}
+
+bool ListWidget::vimTextSelected() const {
+	return hasSelectedText();
+}
+
+bool ListWidget::vimSelectText(not_null<Element*> view) {
+	const auto all = _keyboardTextSelection.all(view);
+	if (!all) {
+		return false;
+	}
+	setTextSelection(view, *all);
+	setFocus();
+	return true;
+}
+
+void ListWidget::vimTextKey(VimTextKey key) {
+	const auto view = viewForItem(_selectedTextItem);
+	if (!view) {
+		return;
+	} else if (key == VimTextKey::Quote) {
+		const auto selected = view->selectedReplyQuote(
+			_selectedTextSelection);
+		if (selected) {
+			replyToMessageRequestNotify({
+				.messageId = selected.item->fullId(),
+				.quote = selected.highlight.quote,
+				.quoteOffset = selected.highlight.quoteOffset,
+				.richQuote = selected.highlight.richQuote,
+			});
+		}
+		return;
+	} else if (key == VimTextKey::Copy) {
+		if (!showCopyRestriction() && !hasCopyRestrictionForSelected()) {
+			copySelectedText();
+			vimToast(tr::lng_text_copied(tr::now));
+		}
+		clearTextSelection();
+		_vim.selectByClick(view);
+		return;
+	}
+	const auto next = VimMoveTextSelection(
+		_keyboardTextSelection,
+		view,
+		_selectedTextSelection,
+		key);
+	if (next && !next->empty()) {
+		setTextSelection(view, *next);
+	}
 }
 
 void ListWidget::vimSelectJumped(not_null<HistoryItem*> item) {
@@ -4094,6 +4135,8 @@ ChatHelpers::VimMessageResult ListWidget::vimAct(
 	case Command::CopyImage: vimCopyImage(view); break;
 	case Command::React: toggleFavoriteReaction(view); break;
 	case Command::Copy: vimCopy(view); break;
+	case Command::SelectText:
+		return vimSelectText(view) ? Result::Leave : Result::Stay;
 	case Command::Delete: vimDelete(view->data()); break;
 	case Command::Edit: return vimEdit(view) ? Result::Insert : Result::Stay;
 	case Command::Forward: vimForward(view->data()); break;

@@ -607,6 +607,7 @@ HistoryWidget::HistoryWidget(
 		.toggleReaction = [=](int index) {
 			return _list && _list->vimToggleReaction(index);
 		},
+		.textSelected = [=] { return _list && _list->vimTextSelected(); },
 	});
 
 	setupFastButtonMode();

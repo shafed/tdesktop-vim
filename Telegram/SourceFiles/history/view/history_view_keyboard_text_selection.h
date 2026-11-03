@@ -24,8 +24,18 @@ public:
 		const MessageSelection &current,
 		int key,
 		Qt::KeyboardModifiers modifiers);
+	[[nodiscard]] std::optional<MessageSelection> all(
+		not_null<Element*> view);
+	[[nodiscard]] std::optional<MessageSelection> swap(
+		not_null<Element*> view,
+		const MessageSelection &current);
 
 private:
+	[[nodiscard]] bool sync(
+		not_null<Element*> view,
+		const MessageSelection &current);
+	[[nodiscard]] MessageSelection produce(not_null<Element*> view);
+
 	HistoryItem *_item = nullptr;
 	TextSelection _produced;
 	bool _has = false;

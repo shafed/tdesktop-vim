@@ -4422,17 +4422,11 @@ void HistoryInner::keyPressEvent(QKeyEvent *e) {
 			&& selectedState.canDeleteCount == selectedState.count) {
 			_widget->confirmDeleteSelected();
 		}
-	} else if (hasSelectedText() && HistoryView::IsQuoteReplyKey(e)) {
-		const auto selected = selectedQuote(_selectedTextItem);
-		if (selected) {
-			_widget->replyToMessage({
-				.messageId = selected.item->fullId(),
-				.quote = selected.highlight.quote,
-				.quoteOffset = selected.highlight.quoteOffset,
-				.richQuote = selected.highlight.richQuote,
-			});
-			_widget->clearSelected();
-		}
+	} else if (const auto vimKey = hasSelectedText()
+			? HistoryView::VimTextSelectionKey(e)
+			: HistoryView::VimTextKey::None
+		; vimKey != HistoryView::VimTextKey::None) {
+		vimTextKey(vimKey);
 	} else if (HistoryView::KeyboardTextSelection::IsExtendKey(e->key())
 		&& (e->modifiers() & Qt::ShiftModifier)
 		&& hasSelectedText()) {
@@ -6304,6 +6298,55 @@ void HistoryInner::vimFinishSelection() {
 	_vim.finish();
 }
 
+bool HistoryInner::vimTextSelected() const {
+	return hasSelectedText();
+}
+
+bool HistoryInner::vimSelectText(not_null<Element*> view) {
+	const auto all = _keyboardTextSelection.all(view);
+	if (!all) {
+		return false;
+	}
+	setTextSelection(view, *all);
+	setFocus();
+	return true;
+}
+
+void HistoryInner::vimTextKey(HistoryView::VimTextKey key) {
+	using Key = HistoryView::VimTextKey;
+	const auto view = viewByItem(_selectedTextItem);
+	if (!view) {
+		return;
+	} else if (key == Key::Quote) {
+		if (const auto selected = selectedQuote(_selectedTextItem)) {
+			_widget->replyToMessage({
+				.messageId = selected.item->fullId(),
+				.quote = selected.highlight.quote,
+				.quoteOffset = selected.highlight.quoteOffset,
+				.richQuote = selected.highlight.richQuote,
+			});
+			_widget->clearSelected();
+		}
+		return;
+	} else if (key == Key::Copy) {
+		if (canCopySelected()) {
+			copySelectedText();
+			vimToast(tr::lng_text_copied(tr::now));
+		}
+		clearSelected(true);
+		_vim.selectByClick(view);
+		return;
+	}
+	const auto next = HistoryView::VimMoveTextSelection(
+		_keyboardTextSelection,
+		view,
+		_selectedTextSelection,
+		key);
+	if (next && !next->empty()) {
+		setTextSelection(view, *next);
+	}
+}
+
 void HistoryInner::vimSelectJumped(not_null<HistoryItem*> item) {
 	_vim.selectJumped(item);
 }
@@ -6410,6 +6453,8 @@ ChatHelpers::VimMessageResult HistoryInner::vimAct(
 	case Command::CopyImage: vimCopyImage(view); break;
 	case Command::React: toggleFavoriteReaction(view); break;
 	case Command::Copy: vimCopy(view); break;
+	case Command::SelectText:
+		return vimSelectText(view) ? Result::Leave : Result::Stay;
 	case Command::Delete: vimDelete(view->data()); break;
 	case Command::Edit: return vimEdit(view) ? Result::Insert : Result::Stay;
 	case Command::Forward: vimForward(view->data()); break;
