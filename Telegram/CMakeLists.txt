@@ -1161,6 +1161,8 @@ PRIVATE
     history/view/history_view_vim_hints.h
     history/view/history_view_vim_selection.cpp
     history/view/history_view_vim_selection.h
+    history/view/history_view_vim_text.cpp
+    history/view/history_view_vim_text.h
     history/view/history_view_message.cpp
     history/view/history_view_message.h
     history/view/history_view_object.h

@@ -12,15 +12,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text.h"
 
 namespace HistoryView {
-namespace {
-
-[[nodiscard]] int MaxOffset(not_null<Element*> view) {
-	return int(view->adjustSelection(
-		TextSelection(0, 0xFFFF),
-		TextSelectType::Letters).to);
-}
-
-} // namespace
 
 bool KeyboardTextSelection::IsExtendKey(int key) {
 	return (key == Qt::Key_Left)
@@ -37,9 +28,30 @@ std::optional<MessageSelection> KeyboardTextSelection::extend(
 	if (!IsExtendKey(key)) {
 		return std::nullopt;
 	}
-	const auto maxOffset = MaxOffset(view);
-	if (maxOffset >= 0xFFFF || !sync(view, current)) {
+	const auto maxOffset = int(view->adjustSelection(
+		TextSelection(0, 0xFFFF),
+		TextSelectType::Letters).to);
+	if (maxOffset >= 0xFFFF) {
 		return std::nullopt;
+	}
+	const auto item = view->data().get();
+	const auto continuing = _has
+		&& (_item == item)
+		&& (current.flatSelection() == _produced);
+	if (!continuing) {
+		if (!current.isFlat()) {
+			return std::nullopt;
+		}
+		const auto flat = current.flat;
+		const auto rawAnchor = current.anchor.isFlat()
+			? current.anchor.flat.offset()
+			: flat.from;
+		const auto rawFocus = current.focus.isFlat()
+			? current.focus.flat.offset()
+			: flat.to;
+		const auto focusAtEnd = (rawFocus >= rawAnchor);
+		_anchor = { focusAtEnd ? flat.from : flat.to, false };
+		_focus = { focusAtEnd ? flat.to : flat.from, false };
 	}
 
 	const auto position = int(_focus.offset());
@@ -91,58 +103,10 @@ std::optional<MessageSelection> KeyboardTextSelection::extend(
 		wanted = position + (forward ? 1 : -1);
 	}
 	_focus = { uint16(std::clamp(wanted, 0, maxOffset)), false };
-	return produce(view);
-}
 
-std::optional<MessageSelection> KeyboardTextSelection::all(
-		not_null<Element*> view) {
-	const auto maxOffset = MaxOffset(view);
-	if (maxOffset <= 0 || maxOffset >= 0xFFFF) {
-		return std::nullopt;
-	}
-	_anchor = { 0, false };
-	_focus = { uint16(maxOffset), false };
-	return produce(view);
-}
-
-std::optional<MessageSelection> KeyboardTextSelection::swap(
-		not_null<Element*> view,
-		const MessageSelection &current) {
-	if (!sync(view, current)) {
-		return std::nullopt;
-	}
-	std::swap(_anchor, _focus);
-	return produce(view);
-}
-
-bool KeyboardTextSelection::sync(
-		not_null<Element*> view,
-		const MessageSelection &current) {
-	const auto continuing = _has
-		&& (_item == view->data().get())
-		&& (current.flatSelection() == _produced);
-	if (continuing) {
-		return true;
-	} else if (!current.isFlat()) {
-		return false;
-	}
-	const auto flat = current.flat;
-	const auto rawAnchor = current.anchor.isFlat()
-		? current.anchor.flat.offset()
-		: flat.from;
-	const auto rawFocus = current.focus.isFlat()
-		? current.focus.flat.offset()
-		: flat.to;
-	const auto focusAtEnd = (rawFocus >= rawAnchor);
-	_anchor = { focusAtEnd ? flat.from : flat.to, false };
-	_focus = { focusAtEnd ? flat.to : flat.from, false };
-	return true;
-}
-
-MessageSelection KeyboardTextSelection::produce(not_null<Element*> view) {
 	auto result = MessageSelection::Flat(_anchor, _focus);
 	_has = true;
-	_item = view->data().get();
+	_item = item;
 	_produced = result.flatSelection();
 	return result;
 }

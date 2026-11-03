@@ -8,7 +8,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "chat_helpers/vim_mode.h"
-#include "history/history_message_selection.h"
 
 class QKeyEvent;
 
@@ -23,7 +22,6 @@ class PopupMenu;
 namespace HistoryView {
 
 class Element;
-class KeyboardTextSelection;
 class VimLinkHints;
 
 // What HistoryInner and ListWidget provide to the Vim message selection.
@@ -116,25 +114,6 @@ private:
 
 };
 
-enum class VimTextKey {
-	None,
-	Left,
-	Right,
-	WordLeft,
-	WordRight,
-	Home,
-	End,
-	Swap,
-	Quote,
-	Copy,
-};
-
-[[nodiscard]] VimTextKey VimTextSelectionKey(not_null<QKeyEvent*> e);
-[[nodiscard]] std::optional<MessageSelection> VimMoveTextSelection(
-	KeyboardTextSelection &keys,
-	not_null<Element*> view,
-	const MessageSelection &current,
-	VimTextKey key);
 [[nodiscard]] DocumentData *VimPlayableDocument(not_null<HistoryItem*> item);
 [[nodiscard]] std::pair<PhotoData*, HistoryItem*> VimMessagePhoto(
 	not_null<HistoryItem*> item);

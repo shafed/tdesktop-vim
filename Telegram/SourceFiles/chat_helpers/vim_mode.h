@@ -42,6 +42,7 @@ enum class VimMessageCommand {
 	SpeedReset,
 	CopyImage,
 	SelectText,
+	Caret,
 	Cancel,
 };
 

@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_cursor_state.h"
 #include "history/view/history_view_keyboard_text_selection.h"
 #include "history/view/history_view_vim_selection.h"
+#include "history/view/history_view_vim_text.h"
 #include "history/view/history_view_top_bar_widget.h"
 
 #include <QtGui/QPainterPath>
@@ -373,8 +374,8 @@ private:
 	void vimCopy(not_null<Element*> view);
 	void vimDelete(not_null<HistoryItem*> item);
 	bool vimEdit(not_null<Element*> view);
-	bool vimSelectText(not_null<Element*> view);
-	void vimTextKey(HistoryView::VimTextKey key);
+	bool vimSelectText(not_null<Element*> view, bool caret);
+	bool vimTextKey(not_null<QKeyEvent*> e);
 	void vimForward(not_null<HistoryItem*> item);
 	void vimPin(not_null<HistoryItem*> item);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);
@@ -685,6 +686,7 @@ private:
 	MessageSelection _selectedTextSelection;
 	TextForMimeData _selectedText;
 	HistoryView::KeyboardTextSelection _keyboardTextSelection;
+	HistoryView::VimTextMode _vimText;
 	std::optional<Data::ReportInput> _chooseForReportReason;
 
 	const std::unique_ptr<Ui::PathShiftGradient> _pathGradient;

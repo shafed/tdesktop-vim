@@ -590,6 +590,7 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	case 'p': return Command::Pin;
 	case 'v': return Command::Select;
 	case 'V': return Command::SelectText;
+	case 'c': return Command::Caret;
 	case '>': return Command::SpeedUp;
 	case '<': return Command::SpeedDown;
 	case '=': return Command::SpeedReset;

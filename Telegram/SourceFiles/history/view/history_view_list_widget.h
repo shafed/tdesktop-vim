@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_cursor_state.h"
 #include "history/view/history_view_keyboard_text_selection.h"
 #include "history/view/history_view_vim_selection.h"
+#include "history/view/history_view_vim_text.h"
 #include "history/history_inner_widget_accessibility.h"
 #include "history/history_view_highlight_manager.h"
 #include "history/history_view_top_toast.h"
@@ -681,8 +682,8 @@ private:
 	void vimCopy(not_null<Element*> view);
 	void vimDelete(not_null<HistoryItem*> item);
 	bool vimEdit(not_null<Element*> view);
-	bool vimSelectText(not_null<Element*> view);
-	void vimTextKey(VimTextKey key);
+	bool vimSelectText(not_null<Element*> view, bool caret);
+	bool vimTextKey(not_null<QKeyEvent*> e);
 	void vimForward(not_null<HistoryItem*> item);
 	void vimPin(not_null<HistoryItem*> item);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);
@@ -1089,6 +1090,7 @@ private:
 	MessageSelection _selectedTextSelection;
 	TextForMimeData _selectedText;
 	KeyboardTextSelection _keyboardTextSelection;
+	VimTextMode _vimText;
 	SelectedMap _selected;
 	base::flat_set<FullMsgId> _dragSelected;
 	DragSelectAction _dragSelectAction = DragSelectAction::None;

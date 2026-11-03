@@ -62,7 +62,8 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 | `p`                 | pin / unpin (with confirmation)                                                    |
 | `v`                 | visual: `j` / `k`, pages, `gg` / `G` select every message up to the cursor;        |
 |                     | `f`, `dd`, `yy` act on the selection; `v` again or `Esc` drops it                  |
-| `V`                 | select the message's text and go on in text selection (below)                      |
+| `c`                 | caret on the message's text (Text selection below)                                 |
+| `V`                 | select all of the message's text in visual mode (Text selection below)             |
 | `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x                 |
 | `=`                 | reset the playback speed to 1x                                                     |
 | `Ctrl+H`            | go to the chat list, the chat stays open                                           |
@@ -71,18 +72,32 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 
 ## Text selection
 
-Starts with `V` on a message, or with a mouse selection inside one. It is
-Vim's visual mode inside one message: the start stays, the end moves.
+Like Vimium C's caret and visual modes, inside one message. `c` puts a
+block caret on the first letter, `v` starts selecting from it. A mouse
+selection inside a message continues as visual mode. Counts work: `3w`,
+`2j`, `5l`.
 
-| Key                 | Action                                                     |
-| ------------------- | ---------------------------------------------------------- |
-| `h` / `l`           | end one letter left / right                                |
-| `b` / `w`, `e`      | end one word left / right                                  |
-| `0`, `^` / `$`      | end to the start / end of the text                         |
-| `o`                 | swap the ends, so the start moves next                     |
-| `r`                 | reply quoting the selected part, the field goes to Insert  |
-| `y`                 | copy the selected part, back to message selection          |
-| `Esc`               | drop the selection                                         |
+| Key                         | Action                                                    |
+| --------------------------- | --------------------------------------------------------- |
+| `h` / `l`                   | letter left / right                                       |
+| `j` / `k`                   | line down / up, keeping the column; stops at the edges    |
+| `w` / `b` / `e`             | next word / word start / word end                         |
+| `W` / `B` / `E`             | the same for words split by spaces only                   |
+| `0` / `^` / `$`             | line start / first non-blank / line end                   |
+| `(` / `)`                   | previous / next sentence                                  |
+| `{` / `}`                   | paragraph start / end                                     |
+| `gg` / `G`                  | start / end of the text                                   |
+| `f` / `F` / `t` / `T` + key | to / before the next or previous typed letter             |
+| `;` / `,`                   | repeat the last `f` / `t` forward / backward              |
+| `v`                         | caret → visual (selecting from the caret), visual → caret |
+| `c`                         | visual → caret                                            |
+| `V`                         | select the whole text                                     |
+| `o`                         | visual: move the other end                                |
+| `iw` `aw` `iW` `aW`         | visual: select the word under the cursor                  |
+| `is` `as` / `ip` `ap`       | visual: the sentence / the paragraph                      |
+| `r`                         | visual: reply quoting the selection, field in Insert      |
+| `y`                         | visual: copy the selection, back to message selection     |
+| `Esc`                       | back to message selection                                 |
 
 ## Chats you cannot write to
 
