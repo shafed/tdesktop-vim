@@ -112,8 +112,6 @@ constexpr auto kStartDragToFilterThresholdX = kStartReorderThreshold;
 constexpr auto kStartDragToFilterThresholdY = 75;
 constexpr auto kQueryPreviewLimit = 32;
 constexpr auto kSelectionTint = 0.22;
-constexpr auto kSelectionTrailBoost = 2.;
-constexpr auto kSelectionTrailDuration = crl::time(450);
 constexpr auto kPreviewPostsLimit = 3;
 
 [[nodiscard]] uint64 RowsCacheKey(Entry *entry) {
@@ -1061,17 +1059,11 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		if (!selected) {
 			return;
 		}
-		auto strength = 1.;
-		if (row->key() == _selectionTrailKey
-			&& _selectionTrail.animating()) {
-			strength += (1. - _selectionTrail.value(1.))
-				* kSelectionTrailBoost;
-		}
 		const auto rect = QRect(0, 0, fullWidth, row->height());
 		p.save();
-		p.setOpacity(std::min(strength * kSelectionTint, 1.));
+		p.setOpacity(kSelectionTint);
 		p.fillRect(rect, st::dialogsBgActive);
-		p.setOpacity(std::min(strength, 1.));
+		p.setOpacity(1.);
 		p.fillRect(
 			rect.x(),
 			rect.y(),
@@ -5574,12 +5566,6 @@ void InnerWidget::vimSelectEntry(const RowDescriptor &entry) {
 	clearMouseSelection();
 	_selected = row;
 	_collapsedSelected = -1;
-	_selectionTrailKey = row->key();
-	_selectionTrail.start(
-		[=] { update(); },
-		0.,
-		1.,
-		kSelectionTrailDuration);
 	scrollToItem(dialogsOffset() + row->top(), row->height());
 	update();
 }

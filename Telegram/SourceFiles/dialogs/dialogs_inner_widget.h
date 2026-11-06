@@ -660,8 +660,6 @@ private:
 		_cachedRows.clear();
 		update();
 	}};
-	Key _selectionTrailKey;
-	Ui::Animations::Simple _selectionTrail;
 	bool _selectedChatTypeFilter = false;
 	bool _pressedChatTypeFilter = false;
 	bool _selectedMorePosts = false;
