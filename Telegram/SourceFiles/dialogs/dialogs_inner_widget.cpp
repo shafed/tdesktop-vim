@@ -111,6 +111,9 @@ constexpr auto kStartReorderThreshold = 30;
 constexpr auto kStartDragToFilterThresholdX = kStartReorderThreshold;
 constexpr auto kStartDragToFilterThresholdY = 75;
 constexpr auto kQueryPreviewLimit = 32;
+constexpr auto kSelectionTint = 0.22;
+constexpr auto kSelectionTrailTint = 0.3;
+constexpr auto kSelectionTrailDuration = crl::time(450);
 constexpr auto kPreviewPostsLimit = 3;
 
 [[nodiscard]] uint64 RowsCacheKey(Entry *entry) {
@@ -1052,6 +1055,33 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		// We translate painter down, but it'll be cropped below rect.
 		p.fillRect(rect(), context.currentBg);
 	});
+	const auto paintSelectionMark = [&](
+			not_null<Row*> row,
+			bool selected) {
+		auto strength = 0.;
+		if (selected) {
+			strength = 1.;
+		} else if (row->key() == _selectionTrailKey
+			&& _selectionTrail.animating()) {
+			strength = (1. - _selectionTrail.value(1.))
+				* (kSelectionTrailTint / kSelectionTint);
+		}
+		if (strength <= 0.) {
+			return;
+		}
+		const auto rect = QRect(0, 0, fullWidth, row->height());
+		p.save();
+		p.setOpacity(strength * kSelectionTint);
+		p.fillRect(rect, st::dialogsBgActive);
+		p.setOpacity(std::min(strength, 1.));
+		p.fillRect(
+			rect.x(),
+			rect.y(),
+			st::dialogsSelectionBarWidth,
+			rect.height(),
+			st::dialogsBgActive);
+		p.restore();
+	};
 	const auto paintRow = [&](
 			not_null<Row*> row,
 			bool selected,
@@ -1123,6 +1153,7 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 				cacheRatio,
 				[](QImage &) {});
 			paintCachedRowOverlays(p, row, cacheKey, context);
+			paintSelectionMark(row, selected);
 			return;
 		}
 
@@ -1238,6 +1269,7 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		} else {
 			Ui::RowPainter::Paint(p, row, videoUserpic, context);
 		}
+		paintSelectionMark(row, selected);
 		if (context.quickActionContext) {
 			context.quickActionContext = nullptr;
 		}
@@ -1259,6 +1291,17 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		const auto selected = isPressed()
 			? (_pressed ? _pressed->key() : Key())
 			: (_selected ? _selected->key() : Key());
+		if (selected != _selectionMarkKey) {
+			if (_selectionMarkKey) {
+				_selectionTrailKey = _selectionMarkKey;
+				_selectionTrail.start(
+					[=] { update(); },
+					0.,
+					1.,
+					kSelectionTrailDuration);
+			}
+			_selectionMarkKey = selected;
+		}
 		if (shownBottom) {
 			const auto skip = dialogsOffset();
 			const auto promoted = fixedOnTopCount();
