@@ -112,7 +112,7 @@ constexpr auto kStartDragToFilterThresholdX = kStartReorderThreshold;
 constexpr auto kStartDragToFilterThresholdY = 75;
 constexpr auto kQueryPreviewLimit = 32;
 constexpr auto kSelectionTint = 0.22;
-constexpr auto kSelectionTrailTint = 0.3;
+constexpr auto kSelectionTrailBoost = 2.;
 constexpr auto kSelectionTrailDuration = crl::time(450);
 constexpr auto kPreviewPostsLimit = 3;
 
@@ -1058,20 +1058,18 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 	const auto paintSelectionMark = [&](
 			not_null<Row*> row,
 			bool selected) {
-		auto strength = 0.;
-		if (selected) {
-			strength = 1.;
-		} else if (row->key() == _selectionTrailKey
-			&& _selectionTrail.animating()) {
-			strength = (1. - _selectionTrail.value(1.))
-				* (kSelectionTrailTint / kSelectionTint);
-		}
-		if (strength <= 0.) {
+		if (!selected) {
 			return;
+		}
+		auto strength = 1.;
+		if (row->key() == _selectionTrailKey
+			&& _selectionTrail.animating()) {
+			strength += (1. - _selectionTrail.value(1.))
+				* kSelectionTrailBoost;
 		}
 		const auto rect = QRect(0, 0, fullWidth, row->height());
 		p.save();
-		p.setOpacity(strength * kSelectionTint);
+		p.setOpacity(std::min(strength * kSelectionTint, 1.));
 		p.fillRect(rect, st::dialogsBgActive);
 		p.setOpacity(std::min(strength, 1.));
 		p.fillRect(
@@ -1291,17 +1289,6 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		const auto selected = isPressed()
 			? (_pressed ? _pressed->key() : Key())
 			: (_selected ? _selected->key() : Key());
-		if (selected != _selectionMarkKey) {
-			if (_selectionMarkKey) {
-				_selectionTrailKey = _selectionMarkKey;
-				_selectionTrail.start(
-					[=] { update(); },
-					0.,
-					1.,
-					kSelectionTrailDuration);
-			}
-			_selectionMarkKey = selected;
-		}
 		if (shownBottom) {
 			const auto skip = dialogsOffset();
 			const auto promoted = fixedOnTopCount();
@@ -5587,6 +5574,12 @@ void InnerWidget::vimSelectEntry(const RowDescriptor &entry) {
 	clearMouseSelection();
 	_selected = row;
 	_collapsedSelected = -1;
+	_selectionTrailKey = row->key();
+	_selectionTrail.start(
+		[=] { update(); },
+		0.,
+		1.,
+		kSelectionTrailDuration);
 	scrollToItem(dialogsOffset() + row->top(), row->height());
 	update();
 }
