@@ -468,6 +468,7 @@ void Handler::enterInsert() {
 	finishSelection();
 	if (!_insert && !_commandLine && _field->isVisible()) {
 		handleInput(u"<Esc>A"_q);
+		updateCursorWidth();
 	}
 }
 
@@ -477,6 +478,7 @@ void Handler::reset() {
 	if (_insert || _commandLine) {
 		handleInput(u"<Esc>"_q);
 	}
+	updateCursorWidth();
 }
 
 void Handler::finishSelection() {
@@ -606,6 +608,7 @@ void Handler::runSelection(VimMessageCommand command) {
 		finishSelection();
 		if (_field->isVisible()) {
 			handleInput(u"<Esc>A"_q);
+			updateCursorWidth();
 		}
 		break;
 	}
@@ -713,6 +716,7 @@ std::unique_ptr<QKeyEvent> Handler::latinized(
 void Handler::enterInsertIfEmpty() {
 	if (!_selecting && !_insert && !_commandLine && _field->empty()) {
 		handleInput(u"<Esc>i"_q);
+		updateCursorWidth();
 	}
 }
 
