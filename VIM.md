@@ -32,6 +32,9 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 
 ## Message selection
 
+A count before `j` / `k` and the page keys repeats them: `5j`, `3k`, `2 Ctrl+D`.
+A count runs past neither end of the chat.
+
 | Key                 | Action                                                                             |
 | ------------------- | ---------------------------------------------------------------------------------- |
 | `j` / `k`           | next / previous message (`j` on the last one returns to the field)                 |
@@ -46,7 +49,7 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 |                     | (below on a tie) and move the selection to it                                      |
 | `O`                 | like `o`, but plays the nearest one even if others are unlistened                  |
 | `s`                 | toggle the favourite reaction                                                      |
-| `1`-`9`             | toggle the N-th reaction already on the message, counted as shown (no Stars)       |
+| `Ns` (`1s`-`9s`)    | toggle the N-th reaction already on the message, counted as shown (no Stars)       |
 | `S`                 | full reactions panel: `hjkl` move, `Enter` sets, `/` or `i` search,                |
 |                     | `Esc` in the search returns to the panel, else closes,                             |
 |                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `Ctrl+H` / `Ctrl+L` previous / next set |
@@ -130,7 +133,8 @@ Members of a group are not rows yet: they scroll with `Ctrl+D` / `Ctrl+U`.
 ## Chat list
 
 Focus is in the list after a chat is closed (`Esc` in idle Normal) or after
-`Ctrl+H` in the chat.
+`Ctrl+H` in the chat. Here, in the profile and in the forward box a count
+before `j` / `k` and the page keys repeats them: `5j`, `3k`, `2 Ctrl+D`.
 
 | Key                 | Action                                                                    |
 | ------------------- | ------------------------------------------------------------------------- |

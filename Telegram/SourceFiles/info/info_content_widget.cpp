@@ -505,17 +505,23 @@ bool ContentWidget::processVimKey(not_null<QKeyEvent*> e) {
 	}
 	const auto key = e->key();
 	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+	const auto processed = _vimKeys.process(e);
 	const auto action = (!mods
 		&& (key == Qt::Key_Return || key == Qt::Key_Enter))
 		? Action::Choose
 		: (mods == Qt::ControlModifier
 			&& (key == Qt::Key_H || key == 0x0420))
 		? Action::FocusChat
-		: _vimKeys.process(e);
+		: processed;
 	if (action == Action::None) {
 		return false;
 	}
-	vimAct(action);
+	const auto count = ChatHelpers::VimListActionRepeats(action)
+		? _vimKeys.count()
+		: 1;
+	for (auto i = 0; i != count; ++i) {
+		vimAct(action);
+	}
 	return true;
 }
 

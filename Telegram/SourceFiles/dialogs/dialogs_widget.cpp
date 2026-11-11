@@ -4813,11 +4813,17 @@ bool Widget::processVimKey(not_null<QKeyEvent*> e) {
 	if (_searchHasFocus) {
 		return false;
 	}
+	const auto action = _vimKeys.process(e);
+	const auto count = ChatHelpers::VimListActionRepeats(action)
+		? _vimKeys.count()
+		: 1;
 	const auto dispatch = [&](int key) {
-		auto event = QKeyEvent(QEvent::KeyPress, key, Qt::NoModifier);
-		_inner->processKeyDispatch(&event);
+		for (auto i = 0; i != count; ++i) {
+			auto event = QKeyEvent(QEvent::KeyPress, key, Qt::NoModifier);
+			_inner->processKeyDispatch(&event);
+		}
 	};
-	switch (_vimKeys.process(e)) {
+	switch (action) {
 	case Action::None: return false;
 	case Action::Swallow: break;
 	case Action::Down: dispatch(Qt::Key_Down); break;

@@ -31,6 +31,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace ChatHelpers {
 namespace {
 
+constexpr auto kMaxCount = 999;
+
 using FakeVim::Internal::ExCommand;
 using FakeVim::Internal::FakeVimHandler;
 
@@ -159,7 +161,7 @@ private:
 	[[nodiscard]] bool selectionKey(not_null<QKeyEvent*> e);
 	[[nodiscard]] std::optional<VimMessageCommand> selectionCommand(
 		not_null<QKeyEvent*> e) const;
-	void runSelection(VimMessageCommand command);
+	void runSelection(VimMessageCommand command, int count = 1);
 	void startHints();
 	[[nodiscard]] bool hintKey(not_null<QKeyEvent*> e);
 	[[nodiscard]] bool routeToVim(not_null<QKeyEvent*> e);
@@ -178,6 +180,7 @@ private:
 	rpl::variable<QString> _status;
 	VimMessageSelection _messages;
 	QChar _selectionPrefix;
+	int _selectionCount = 0;
 	bool _selecting = false;
 	bool _hinting = false;
 	bool _normalG = false;
@@ -459,6 +462,7 @@ bool Handler::enterSelection() {
 		}
 	}
 	_selectionPrefix = QChar();
+	_selectionCount = 0;
 	_selecting = true;
 	updateCursorWidth();
 	return true;
@@ -483,6 +487,7 @@ void Handler::reset() {
 
 void Handler::finishSelection() {
 	_selectionPrefix = QChar();
+	_selectionCount = 0;
 	if (!base::take(_selecting)) {
 		return;
 	} else if (_messages.finish) {
@@ -499,10 +504,21 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 	const auto text = e->text();
 	const auto latinChar = LatinChar(e);
 	const auto latin = latinChar.isNull() ? text : QString(latinChar);
+	auto count = 1;
 	if (press) {
 		const auto prefix = base::take(_selectionPrefix);
+		const auto counted = base::take(_selectionCount);
 		const auto plain = !(mods & ~Qt::ShiftModifier)
 			&& (latin.size() == 1);
+		const auto digit = plain && prefix.isNull() && latin[0].isDigit()
+			? (latin[0].unicode() - '0')
+			: -1;
+		if (digit > 0 || (digit == 0 && counted > 0)) {
+			_selectionCount = std::min(counted * 10 + digit, kMaxCount);
+			e->accept();
+			return true;
+		}
+		count = std::max(counted, 1);
 		if (plain && !prefix.isNull() && latin[0] == prefix) {
 			command = (prefix == 'g')
 				? Command::Top
@@ -517,16 +533,17 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 			e->accept();
 			return true;
 		} else if (plain
-			&& latin[0] >= '1'
-			&& latin[0] <= '9'
+			&& counted > 0
+			&& latin[0] == 's'
 			&& _messages.toggleReaction) {
-			_messages.toggleReaction(latin[0].unicode() - '1');
+			_messages.toggleReaction(counted - 1);
 			e->accept();
 			return true;
 		} else if (plain && prefix == 'y' && latin[0] == 'i') {
 			command = Command::CopyImage;
 		} else if (plain && u"gdy"_q.contains(latin[0])) {
 			_selectionPrefix = latin[0];
+			_selectionCount = counted;
 			e->accept();
 			return true;
 		}
@@ -542,7 +559,7 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 	if (!press) {
 		return true;
 	} else if (command) {
-		runSelection(*command);
+		runSelection(*command, count);
 	} else if (leave) {
 		finishSelection();
 		if (latin == u"i"_q && _field->isVisible()) {
@@ -600,8 +617,22 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	return std::nullopt;
 }
 
-void Handler::runSelection(VimMessageCommand command) {
-	switch (_messages.command(command)) {
+void Handler::runSelection(VimMessageCommand command, int count) {
+	using Command = VimMessageCommand;
+	const auto repeats = (command == Command::Up
+		|| command == Command::Down
+		|| command == Command::HalfPageUp
+		|| command == Command::HalfPageDown
+		|| command == Command::PageUp
+		|| command == Command::PageDown);
+	const auto result = _messages.command(command);
+	for (auto i = 1; repeats && i < count; ++i) {
+		if (result != VimMessageResult::Stay
+			|| _messages.command(command) != VimMessageResult::Stay) {
+			break;
+		}
+	}
+	switch (result) {
 	case VimMessageResult::Stay: break;
 	case VimMessageResult::Leave: finishSelection(); break;
 	case VimMessageResult::Insert:
@@ -805,6 +836,8 @@ void SetupIndicator(
 VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 	using Action = VimListAction;
 	const auto pendingG = std::exchange(_pendingG, false);
+	const auto counted = std::exchange(_pendingCount, 0);
+	_count = std::max(counted, 1);
 	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
 	if (mods == Qt::ControlModifier) {
 		switch (e->key()) {
@@ -827,7 +860,16 @@ VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 	if (text.size() != 1 || !text[0].isPrint()) {
 		return Action::None;
 	}
-	switch (LatinChar(e).unicode()) {
+	const auto latin = LatinChar(e);
+	if (!pendingG
+		&& latin.isDigit()
+		&& (latin != u'0' || counted > 0)) {
+		_pendingCount = std::min(
+			counted * 10 + (latin.unicode() - '0'),
+			kMaxCount);
+		return Action::Swallow;
+	}
+	switch (latin.unicode()) {
 	case 'j': return Action::Down;
 	case 'k': return Action::Up;
 	case 'G': return Action::Bottom;
@@ -841,6 +883,17 @@ VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 	case '/': return Action::Search;
 	}
 	return Action::Swallow;
+}
+
+int VimListKeys::count() const {
+	return _count;
+}
+
+bool VimListActionRepeats(VimListAction action) {
+	return (action == VimListAction::Down)
+		|| (action == VimListAction::Up)
+		|| (action == VimListAction::PageDown)
+		|| (action == VimListAction::PageUp);
 }
 
 void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list) {
@@ -897,7 +950,12 @@ void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list) {
 				_insert = true;
 				updateCaret(widget);
 			} else if (action != VimListAction::Swallow) {
-				_list.act(action);
+				const auto count = VimListActionRepeats(action)
+					? _keys.count()
+					: 1;
+				for (auto i = 0; i != count; ++i) {
+					_list.act(action);
+				}
 			}
 			return true;
 		}

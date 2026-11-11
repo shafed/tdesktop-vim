@@ -81,12 +81,17 @@ enum class VimListAction {
 	FocusChat,
 };
 
+[[nodiscard]] bool VimListActionRepeats(VimListAction action);
+
 class VimListKeys final {
 public:
 	[[nodiscard]] VimListAction process(not_null<QKeyEvent*> e);
+	[[nodiscard]] int count() const;
 
 private:
 	bool _pendingG = false;
+	int _pendingCount = 0;
+	int _count = 1;
 
 };
 
