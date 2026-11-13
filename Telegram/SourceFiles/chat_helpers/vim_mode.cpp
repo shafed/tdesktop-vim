@@ -581,7 +581,8 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 			: (pages < 0.)
 			? Command::PageUp
 			: Command::PageDown;
-	} else if (IsControl(e, Qt::Key_R, 0x041A)) {
+	} else if (mods == Qt::AltModifier
+		&& (e->key() == Qt::Key_R || e->key() == 0x041A)) {
 		return Command::ReplyElsewhere;
 	} else if (mods & ~Qt::ShiftModifier) {
 		return std::nullopt;
