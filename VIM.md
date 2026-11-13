@@ -43,7 +43,7 @@ A count runs past neither end of the chat.
 | `Ctrl+F` / `Ctrl+B` | a page down / up                                                                   |
 | `gg` / `G`          | first / last message of the chat (loads history if needed)                         |
 | `r`                 | reply, the field goes to Insert                                                    |
-| `a`                 | reply in another chat: pick the chat, the reply goes to its field                  |
+| `Ctrl+R`            | reply in another chat: pick the chat, the reply goes to its field                  |
 | `e`                 | edit, the field goes to Insert                                                     |
 | `o`, `Enter`        | open photo / video, play voice / audio, open a file                                |
 |                     | without media: pause / resume the voice that is playing; if none is, play          |
