@@ -6456,6 +6456,9 @@ ChatHelpers::VimMessageResult HistoryInner::vimAct(
 	case Command::Reply:
 		_widget->replyToMessage(view->data());
 		return Result::Insert;
+	case Command::ReplyElsewhere:
+		_widget->replyInAnotherChat({ view->data()->fullId() });
+		break;
 	case Command::CopyImage: vimCopyImage(view); break;
 	case Command::React: toggleFavoriteReaction(view); break;
 	case Command::Copy: vimCopy(view); break;

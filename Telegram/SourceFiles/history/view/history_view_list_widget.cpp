@@ -4138,6 +4138,9 @@ ChatHelpers::VimMessageResult ListWidget::vimAct(
 	case Command::Reply:
 		replyToMessageRequestNotify({ view->data()->fullId() });
 		return Result::Insert;
+	case Command::ReplyElsewhere:
+		replyToMessageRequestNotify({ view->data()->fullId() }, true);
+		break;
 	case Command::CopyImage: vimCopyImage(view); break;
 	case Command::React: toggleFavoriteReaction(view); break;
 	case Command::Copy: vimCopy(view); break;

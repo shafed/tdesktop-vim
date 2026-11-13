@@ -599,6 +599,7 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	case 'k': return Command::Up;
 	case 'G': return Command::Bottom;
 	case 'r': return Command::Reply;
+	case 'a': return Command::ReplyElsewhere;
 	case 'o': return Command::Open;
 	case 'O': return Command::OpenNearest;
 	case 's': return Command::React;
@@ -686,6 +687,8 @@ bool Handler::routeToVim(not_null<QKeyEvent*> e) {
 		return false;
 	} else if (mods & Qt::ControlModifier) {
 		return !(mods & Qt::ShiftModifier)
+			&& (key != Qt::Key_V)
+			&& (key != 0x041C)
 			&& (key != Qt::Key_Tab)
 			&& (key != Qt::Key_Backtab)
 			&& (key < Qt::Key_0 || key > Qt::Key_9);

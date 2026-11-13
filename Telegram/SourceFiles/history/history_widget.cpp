@@ -10418,6 +10418,17 @@ void HistoryWidget::clearFieldText(
 	setFieldText(TextWithTags(), events, fieldHistoryAction);
 }
 
+void HistoryWidget::replyInAnotherChat(FullReplyTo id) {
+	const auto item = session().data().message(id.messageId);
+	if (item && item->allowsForward()) {
+		HistoryView::Controls::ShowReplyToChatBox(
+			controller()->uiShow(),
+			id);
+	} else {
+		controller()->showToast(tr::lng_error_cant_reply_other(tr::now));
+	}
+}
+
 void HistoryWidget::replyToMessage(FullReplyTo id) {
 	if (const auto item = session().data().message(id.messageId)) {
 		if (CanSendReply(item) && !base::IsCtrlPressed()) {

@@ -26,6 +26,7 @@ enum class VimMessageCommand {
 	Top,
 	Bottom,
 	Reply,
+	ReplyElsewhere,
 	Open,
 	OpenNearest,
 	React,

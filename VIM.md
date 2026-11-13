@@ -15,6 +15,7 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 | `Enter`, `:w`         | send (also from Normal)                                 |
 | `Ctrl+U` / `Ctrl+D`   | scroll the chat half a page up / down                   |
 | `Ctrl+B` / `Ctrl+F`   | scroll the chat a page up / down                        |
+| `Ctrl+V`              | paste, also in Normal (not visual-block)                |
 | `/`                   | search in the chat                                      |
 | `Ctrl+H`              | go to the chat list, the chat stays open                |
 | `gx`                  | letters at the visible links, mentions and hashtags;    |
@@ -42,6 +43,7 @@ A count runs past neither end of the chat.
 | `Ctrl+F` / `Ctrl+B` | a page down / up                                                                   |
 | `gg` / `G`          | first / last message of the chat (loads history if needed)                         |
 | `r`                 | reply, the field goes to Insert                                                    |
+| `a`                 | reply in another chat: pick the chat, the reply goes to its field                  |
 | `e`                 | edit, the field goes to Insert                                                     |
 | `o`, `Enter`        | open photo / video, play voice / audio, open a file                                |
 |                     | without media: pause / resume the voice that is playing; if none is, play          |
