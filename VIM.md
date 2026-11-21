@@ -56,6 +56,7 @@ A count runs past neither end of the chat.
 |                     | `Esc` in the search returns to the panel, else closes,                             |
 |                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `Ctrl+H` / `Ctrl+L` previous / next set |
 | `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip     |
+|                     | `Ctrl+D` / `Ctrl+U` half a page, `Ctrl+F` / `Ctrl+B` a page, `gg` / `G` first / last |
 | `gx`                | letters at the visible links, mentions and hashtags; type one to open it           |
 | `gi`                | open the chat's profile and move into it                                           |
 | `gm` / `gr`         | jump to the next unread mention / reaction to you, the selection follows           |
@@ -124,6 +125,7 @@ there. The selected row is tinted.
 | `j` / `k`           | next / previous row or button (actions, media, links, ...)     |
 |                     | where there are no rows (media lists) they scroll              |
 | `Ctrl+D` / `Ctrl+U` | half a page down / up                                          |
+| `Ctrl+F` / `Ctrl+B` | a page down / up                                               |
 | `gg` / `G`          | first / last row                                               |
 | `l`, `o`, `Enter`   | press the row                                                  |
 | `h`, `Esc`          | back: out of a media list, else close the profile, to the chat |
@@ -142,7 +144,8 @@ before `j` / `k` and the page keys repeats them: `5j`, `3k`, `2 Ctrl+D`.
 | ------------------- | ------------------------------------------------------------------------- |
 | `j` / `k`           | next / previous chat                                                      |
 | `gg` / `G`          | first / last chat                                                         |
-| `Ctrl+D` / `Ctrl+U` | a page down / up                                                          |
+| `Ctrl+D` / `Ctrl+U` | half a page down / up                                                     |
+| `Ctrl+F` / `Ctrl+B` | a page down / up                                                          |
 | `Ctrl+L`            | back to the open chat's message field                                     |
 | `l`, `o`, `Enter`   | open the chat                                                             |
 | `h`                 | back: close the folder / forum                                            |
@@ -156,7 +159,8 @@ Opens in Normal; typing does not go into the search until you ask for it.
 | ------------------- | ------------------------------------------------- |
 | `j` / `k`           | next / previous chat                              |
 | `gg` / `G`          | first / last chat                                 |
-| `Ctrl+D` / `Ctrl+U` | a page down / up                                  |
+| `Ctrl+D` / `Ctrl+U` | half a page down / up                             |
+| `Ctrl+F` / `Ctrl+B` | a page down / up                                  |
 | `l`, `o`, `Enter`   | choose the chat                                   |
 | `/`, `i`            | search; `Esc` returns to Normal keeping the query |
 | `Esc` in Normal     | clear the query, then close the box               |

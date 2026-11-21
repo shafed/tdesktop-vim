@@ -847,12 +847,12 @@ VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 	if (mods == Qt::ControlModifier) {
 		switch (e->key()) {
 		case Qt::Key_D:
+		case 0x0412: return Action::HalfPageDown;
 		case Qt::Key_F:
-		case 0x0412:
 		case 0x0410: return Action::PageDown;
 		case Qt::Key_U:
+		case 0x0413: return Action::HalfPageUp;
 		case Qt::Key_B:
-		case 0x0413:
 		case 0x0418: return Action::PageUp;
 		case Qt::Key_L:
 		case 0x0414: return Action::FocusChat;
@@ -897,6 +897,8 @@ int VimListKeys::count() const {
 bool VimListActionRepeats(VimListAction action) {
 	return (action == VimListAction::Down)
 		|| (action == VimListAction::Up)
+		|| (action == VimListAction::HalfPageDown)
+		|| (action == VimListAction::HalfPageUp)
 		|| (action == VimListAction::PageDown)
 		|| (action == VimListAction::PageUp);
 }

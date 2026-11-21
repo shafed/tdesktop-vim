@@ -72,6 +72,8 @@ enum class VimListAction {
 	Swallow,
 	Down,
 	Up,
+	HalfPageDown,
+	HalfPageUp,
 	PageDown,
 	PageUp,
 	Top,

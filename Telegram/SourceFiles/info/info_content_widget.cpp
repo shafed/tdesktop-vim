@@ -47,6 +47,16 @@ namespace {
 
 constexpr auto kVimMarkOpacity = 0.15;
 
+[[nodiscard]] int VimPageStep(ChatHelpers::VimListAction action, int page) {
+	using Action = ChatHelpers::VimListAction;
+	const auto half = (action == Action::HalfPageDown)
+		|| (action == Action::HalfPageUp);
+	const auto down = (action == Action::HalfPageDown)
+		|| (action == Action::PageDown);
+	const auto step = half ? (page / 2) : page;
+	return down ? step : -step;
+}
+
 class FlexibleFiller final : public Ui::RpWidget {
 public:
 	using RpWidget::RpWidget;
@@ -560,7 +570,6 @@ void ContentWidget::vimAct(ChatHelpers::VimListAction action) {
 	});
 	if (inner) {
 		const auto top = inner->scrollTop();
-		const auto half = inner->height() / 2;
 		switch (action) {
 		case Action::Down:
 		case Action::Up: {
@@ -570,10 +579,12 @@ void ContentWidget::vimAct(ChatHelpers::VimListAction action) {
 				Qt::NoModifier);
 			inner->keyPressEvent(&arrow);
 		} break;
+		case Action::HalfPageDown:
+		case Action::HalfPageUp:
 		case Action::PageDown:
 		case Action::PageUp:
 			inner->scrollToY(std::clamp(
-				top + ((action == Action::PageDown) ? half : -half),
+				top + VimPageStep(action, inner->height()),
 				0,
 				inner->scrollTopMax()));
 			break;
@@ -605,10 +616,11 @@ void ContentWidget::vimAct(ChatHelpers::VimListAction action) {
 			_scroll->scrollToY(0);
 		}
 		break;
+	case Action::HalfPageDown:
+	case Action::HalfPageUp:
 	case Action::PageDown:
 	case Action::PageUp:
-		vimScrollBy(((action == Action::PageDown) ? 1 : -1)
-			* _scroll->height() / 2);
+		vimScrollBy(VimPageStep(action, _scroll->height()));
 		vimSelect(firstShown());
 		break;
 	case Action::Top:

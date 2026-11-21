@@ -257,6 +257,12 @@ void PeerListBox::setupVimKeys() {
 			switch (action) {
 			case Action::Down: content()->selectSkip(1); break;
 			case Action::Up: content()->selectSkip(-1); break;
+			case Action::HalfPageDown:
+				content()->selectSkipPage(height() / 2, 1);
+				break;
+			case Action::HalfPageUp:
+				content()->selectSkipPage(height() / 2, -1);
+				break;
 			case Action::PageDown: content()->selectSkipPage(height(), 1); break;
 			case Action::PageUp: content()->selectSkipPage(height(), -1); break;
 			case Action::Top:

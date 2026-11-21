@@ -657,7 +657,10 @@ Widget::Widget(
 			|| (focused != this && !isAncestorOf(focused))
 			|| _searchHasFocus
 			|| mods != Qt::ControlModifier
-			|| (key->key() != Qt::Key_L && key->key() != 0x0414)) {
+			|| (key->key() != Qt::Key_L
+				&& key->key() != Qt::Key_F
+				&& key->key() != 0x0414
+				&& key->key() != 0x0410)) {
 			return base::EventFilterResult::Continue;
 		}
 		e->accept();
@@ -4828,6 +4831,12 @@ bool Widget::processVimKey(not_null<QKeyEvent*> e) {
 	case Action::Swallow: break;
 	case Action::Down: dispatch(Qt::Key_Down); break;
 	case Action::Up: dispatch(Qt::Key_Up); break;
+	case Action::HalfPageDown:
+		_inner->selectSkipPage(_scroll->height() / 2, 1);
+		break;
+	case Action::HalfPageUp:
+		_inner->selectSkipPage(_scroll->height() / 2, -1);
+		break;
 	case Action::PageDown: dispatch(Qt::Key_PageDown); break;
 	case Action::PageUp: dispatch(Qt::Key_PageUp); break;
 	case Action::Top: dispatch(Qt::Key_Home); break;

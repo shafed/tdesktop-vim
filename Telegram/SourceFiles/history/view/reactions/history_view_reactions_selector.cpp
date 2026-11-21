@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ui/widgets/labels.h"
 #include "ui/widgets/scroll_area.h"
+#include "ui/widgets/menu/menu_item_base.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/shadow.h"
 #include "ui/wrap/vertical_layout.h"
@@ -1524,6 +1525,8 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 				&& _selector->keyboardExpanded()
 				&& mods == Qt::ControlModifier) {
 				return pageKey(key);
+			} else if (listJump(key)) {
+				return true;
 			} else if (mods & ~Qt::ShiftModifier) {
 				return false;
 			} else if (_selector && _selector->keyboardExpanded()) {
@@ -1568,6 +1571,93 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 		}
 
 	private:
+		bool listJump(not_null<QKeyEvent*> e) {
+			if (_selector && _selector->keyboardExpanded()) {
+				return false;
+			}
+			const auto press = (e->type() == QEvent::KeyPress);
+			const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+			const auto code = e->key();
+			const auto text = e->text();
+			const auto is = [&](QChar latin, QChar cyrillic) {
+				return (text == latin) || (text == cyrillic);
+			};
+			const auto wasG = press && std::exchange(_pendingG, false);
+			auto pages = 0.;
+			auto top = false;
+			auto bottom = false;
+			if (mods == Qt::ControlModifier) {
+				// Cyrillic letters on the Latin keys' places.
+				pages = (code == Qt::Key_U || code == 0x0413)
+					? -0.5
+					: (code == Qt::Key_D || code == 0x0412)
+					? 0.5
+					: (code == Qt::Key_B || code == 0x0418)
+					? -1.
+					: (code == Qt::Key_F || code == 0x0410)
+					? 1.
+					: 0.;
+				if (!pages) {
+					return false;
+				}
+			} else if (mods & ~Qt::ShiftModifier) {
+				return false;
+			} else if (is('G', u'П')) {
+				bottom = true;
+			} else if (is('g', u'п')) {
+				if (press && !wasG) {
+					_pendingG = true;
+				}
+				top = wasG;
+			} else {
+				return false;
+			}
+			if (press && (pages || top || bottom)) {
+				jump(pages, top, bottom);
+			}
+			e->accept();
+			return true;
+		}
+
+		void jump(float64 pages, bool top, bool bottom) {
+			if (_selector) {
+				_selector->keyboardClear();
+			}
+			const auto menu = _menu->menu();
+			const auto &actions = menu->actions();
+			const auto count = int(actions.size());
+			const auto usable = [&](int i) {
+				return (i >= 0)
+					&& (i < count)
+					&& actions[i]->isEnabled()
+					&& !actions[i]->isSeparator();
+			};
+			const auto selected = menu->findSelectedAction();
+			const auto from = selected
+				? selected->index()
+				: (pages > 0.)
+				? -1
+				: count;
+			const auto raw = top
+				? 0
+				: bottom
+				? (count - 1)
+				: std::clamp(
+					from + int(std::lround(pages * count)),
+					0,
+					count - 1);
+			for (auto d = 0; d != count; ++d) {
+				const auto first = top ? (raw + d) : (raw - d);
+				const auto second = top ? (raw - d) : (raw + d);
+				for (const auto i : std::array{ first, second }) {
+					if (usable(i)) {
+						menu->setSelected(i, false);
+						return;
+					}
+				}
+			}
+		}
+
 		bool pageKey(not_null<QKeyEvent*> e) {
 			const auto code = e->key();
 			// Cyrillic letters on the Latin keys' places.
@@ -1651,6 +1741,7 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 
 		const not_null<Ui::PopupMenu*> _menu;
 		const QPointer<Selector> _selector;
+		bool _pendingG = false;
 
 	};
 	auto selector = (Selector*)nullptr;
