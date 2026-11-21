@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_web_page.h"
 #include "history/view/history_view_element.h"
+#include "history/view/history_view_reply.h"
 #include "history/view/history_view_vim_hints.h"
 #include "history/view/reactions/history_view_reactions_selector.h"
 #include "history/history.h"
@@ -437,6 +438,14 @@ void VimSelection::open(not_null<Element*> view, bool nearest) {
 	} else if (const auto document = media ? media->document() : nullptr) {
 		_delegate->vimOpenDocument(document, item->fullId());
 		return;
+	}
+	if (!nearest) {
+		if (const auto reply = view->Get<Reply>()) {
+			if (const auto link = reply->link()) {
+				_delegate->vimActivate(link, item->fullId());
+				return;
+			}
+		}
 	}
 	if (TogglePlayback()) {
 		return;

@@ -45,7 +45,7 @@ A count runs past neither end of the chat.
 | `r`                 | reply, the field goes to Insert                                                    |
 | `Alt+R`             | reply in another chat: pick the chat, the reply goes to its field                  |
 | `e`                 | edit, the field goes to Insert                                                     |
-| `o`, `Enter`        | open photo / video, play voice / audio, open a file                                |
+| `o`, `Enter`        | open photo / video, play voice / audio, open a file; a reply without media jumps to the original |
 |                     | without media: pause / resume the voice that is playing; if none is, play          |
 |                     | the first unlistened voice / round video, else the nearest voice / audio / video   |
 |                     | (below on a tie) and move the selection to it                                      |
