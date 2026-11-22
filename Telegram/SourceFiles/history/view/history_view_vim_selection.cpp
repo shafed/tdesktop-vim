@@ -377,10 +377,17 @@ void VimSelection::scrollPage(not_null<Element*> view, float64 pages) {
 		return;
 	}
 	const auto visibleTop = _delegate->vimVisibleTop();
+	const auto visibleBottom = _delegate->vimVisibleBottom();
 	const auto delta = int(base::SafeRound(
-		pages * (_delegate->vimVisibleBottom() - visibleTop)));
+		pages * (visibleBottom - visibleTop)));
 	_delegate->vimScrollTo(visibleTop + delta);
-	const auto y = top + view->height() / 2 + delta;
+	// WHY: the probe follows the viewport, not the item, so media taller
+	// than a half page cannot pin the selection in place.
+	const auto probe = std::clamp(
+		top + view->height() / 2,
+		visibleTop,
+		visibleBottom);
+	const auto y = probe + delta;
 	auto target = view.get();
 	for (const auto element : elements()) {
 		const auto elementTop = _delegate->vimTop(element);
@@ -392,7 +399,7 @@ void VimSelection::scrollPage(not_null<Element*> view, float64 pages) {
 			break;
 		}
 	}
-	select(target);
+	mark(target);
 }
 
 void VimSelection::selectEdge(bool top) {
