@@ -124,7 +124,9 @@ void PeerListBox::createMultiSelect() {
 		[this] { updateScrollSkips(); },
 		lifetime());
 	_select->entity()->setSubmittedCallback([=](Qt::KeyboardModifiers) {
-		content()->submitted();
+		if (!_vimSend || !_vimSend()) {
+			content()->submitted();
+		}
 	});
 	_select->entity()->setQueryChangedCallback([=](const QString &query) {
 		if (_customQueryChangedCallback) {
@@ -270,11 +272,28 @@ void PeerListBox::setupVimKeys() {
 				content()->selectSkip(1);
 				break;
 			case Action::Bottom: content()->selectSkip(kAll); break;
-			case Action::Choose: content()->submitted(); break;
+			case Action::Choose:
+				if (!_vimSend || !_vimSend()) {
+					content()->submitted();
+				}
+				break;
+			case Action::Mark:
+				if (const auto row = _vimMark ? content()->selectedRow() : nullptr) {
+					_vimMark(row);
+					content()->selectSkip(1);
+				}
+				break;
 			default: break;
 			}
 		},
 	});
+}
+
+void PeerListBox::setVimMultiSelect(
+		Fn<void(not_null<PeerListRow*>)> mark,
+		Fn<bool()> send) {
+	_vimMark = std::move(mark);
+	_vimSend = std::move(send);
 }
 
 void PeerListBox::searchQueryChanged(const QString &query) {
@@ -2567,6 +2586,10 @@ void PeerListContent::setSearchQuery(
 		: _searchQuery;
 	_filterResults.clear();
 	clearSearchRows();
+}
+
+PeerListRow *PeerListContent::selectedRow() {
+	return getRow(_selected.index);
 }
 
 bool PeerListContent::submitted() {

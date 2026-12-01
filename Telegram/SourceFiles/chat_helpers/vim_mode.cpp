@@ -638,6 +638,7 @@ void Handler::runSelection(VimMessageCommand command, int count) {
 	switch (result) {
 	case VimMessageResult::Stay: break;
 	case VimMessageResult::Leave: finishSelection(); break;
+	case VimMessageResult::Hints: _hinting = true; break;
 	case VimMessageResult::Insert:
 		finishSelection();
 		if (_field->isVisible()) {
@@ -883,6 +884,8 @@ VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 		return pendingG ? Action::Top : Action::Swallow;
 	case 'l':
 	case 'o': return Action::Choose;
+	case 'x':
+	case ' ': return Action::Mark;
 	case 'h': return Action::Back;
 	case 'i':
 	case '/': return Action::Search;

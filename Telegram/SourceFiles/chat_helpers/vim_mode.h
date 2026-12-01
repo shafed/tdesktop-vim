@@ -51,6 +51,7 @@ enum class VimMessageResult {
 	Stay,
 	Leave,
 	Insert,
+	Hints,
 };
 
 struct VimMessageSelection {
@@ -79,6 +80,7 @@ enum class VimListAction {
 	Top,
 	Bottom,
 	Choose,
+	Mark,
 	Back,
 	Search,
 	FocusChat,

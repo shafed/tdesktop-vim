@@ -18,6 +18,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_element.h"
 #include "history/view/history_view_reply.h"
 #include "history/view/history_view_vim_hints.h"
+#include "lang/lang_keys.h"
+#include "main/main_session.h"
 #include "history/view/reactions/history_view_reactions_selector.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -208,8 +210,8 @@ Result VimSelection::command(Command command) {
 	case Command::HalfPageDown: scrollPage(view, 0.5); break;
 	case Command::PageUp: scrollPage(view, -1.); break;
 	case Command::PageDown: scrollPage(view, 1.); break;
-	case Command::Open: open(view, false); break;
-	case Command::OpenNearest: open(view, true); break;
+	case Command::Open: return open(view, false);
+	case Command::OpenNearest: return open(view, true);
 	case Command::Reactions: showMenu(view, true); break;
 	case Command::Menu: showMenu(view, false); break;
 	case Command::SpeedUp: changeSpeed(1); break;
@@ -303,6 +305,12 @@ bool VimSelection::showHints() {
 				visibleBottom);
 		}
 	}
+	return startHints(std::move(hints));
+}
+
+bool VimSelection::startHints(std::vector<VimHint> hints) {
+	const auto visibleTop = _delegate->vimVisibleTop();
+	const auto visibleBottom = _delegate->vimVisibleBottom();
 	const auto widget = _delegate->vimWidget();
 	_hints = hints.empty()
 		? nullptr
@@ -436,31 +444,32 @@ bool VimSelection::reselect() {
 	return true;
 }
 
-void VimSelection::open(not_null<Element*> view, bool nearest) {
+Result VimSelection::open(not_null<Element*> view, bool nearest) {
 	const auto item = view->data();
 	const auto media = item->media();
+	const auto preview = media && media->webpage();
+	if (!nearest && preview && openLinks(view)) {
+		return _hints ? Result::Hints : Result::Stay;
+	}
 	if (const auto photo = media ? media->photo() : nullptr) {
 		_delegate->vimOpenPhoto(photo, item->fullId());
-		return;
+		return Result::Stay;
 	} else if (const auto document = media ? media->document() : nullptr) {
-		_delegate->vimOpenDocument(document, item->fullId());
-		return;
+		openDocument(document, item);
+		return Result::Stay;
 	}
 	if (!nearest) {
-		if (const auto reply = view->Get<Reply>()) {
-			if (const auto link = reply->link()) {
-				_delegate->vimActivate(link, item->fullId());
-				return;
-			}
+		if (openLinks(view)) {
+			return _hints ? Result::Hints : Result::Stay;
 		}
 	}
 	if (TogglePlayback()) {
-		return;
+		return Result::Stay;
 	}
 	const auto list = elements();
 	const auto i = ranges::find(list, view.get());
 	if (i == end(list)) {
-		return;
+		return Result::Stay;
 	}
 	const auto playable = [](Element *element) {
 		return VimPlayableDocument(element->data()) != nullptr;
@@ -496,6 +505,67 @@ void VimSelection::open(not_null<Element*> view, bool nearest) {
 		select(target);
 		scrollToCenter(target);
 	}
+	return Result::Stay;
+}
+
+bool VimSelection::openLinks(not_null<Element*> view) {
+	const auto top = _delegate->vimTop(view);
+	if (top < 0) {
+		return false;
+	}
+	auto hints = std::vector<VimHint>();
+	VimCollectHints(
+		hints,
+		view,
+		QPoint(_delegate->vimLeft(view), top),
+		_delegate->vimVisibleTop(),
+		_delegate->vimVisibleBottom());
+	if (const auto reply = view->Get<Reply>()) {
+		if (const auto link = reply->link()) {
+			const auto inner = view->innerGeometry();
+			hints.insert(hints.begin(), {
+				.position = QPoint(
+					_delegate->vimLeft(view) + inner.x(),
+					std::max(top + inner.y(), _delegate->vimVisibleTop())),
+				.link = link,
+				.itemId = view->data()->fullId(),
+			});
+		}
+	}
+	if (hints.empty()) {
+		return false;
+	} else if (hints.size() == 1) {
+		_delegate->vimActivate(hints.front().link, hints.front().itemId);
+		return true;
+	}
+	return startHints(std::move(hints));
+}
+
+void VimSelection::openDocument(
+		not_null<DocumentData*> document,
+		not_null<HistoryItem*> item) {
+	const auto id = item->fullId();
+	_downloading.destroy();
+	_delegate->vimOpenDocument(document, id);
+	const auto generic = !VimPlayableDocument(item)
+		&& !document->isAnimation()
+		&& !document->isTheme()
+		&& !document->sticker();
+	if (!generic
+		|| !document->loading()
+		|| !document->filepath(true).isEmpty()) {
+		return;
+	}
+	_delegate->vimToast(tr::lng_contacts_loading(tr::now));
+	document->session().downloaderTaskFinished(
+	) | rpl::on_next([=] {
+		if (!document->filepath(true).isEmpty()) {
+			_downloading.destroy();
+			_delegate->vimOpenDocument(document, id);
+		} else if (!document->loading()) {
+			_downloading.destroy();
+		}
+	}, _downloading);
 }
 
 void VimSelection::showMenu(not_null<Element*> view, bool reactions) {

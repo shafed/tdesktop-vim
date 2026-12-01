@@ -23,6 +23,7 @@ namespace HistoryView {
 
 class Element;
 class VimLinkHints;
+struct VimHint;
 
 // What HistoryInner and ListWidget provide to the Vim message selection.
 class VimSelectionDelegate {
@@ -96,7 +97,14 @@ private:
 	void scrollPage(not_null<Element*> view, float64 pages);
 	void selectEdge(bool top);
 	bool reselect();
-	void open(not_null<Element*> view, bool nearest);
+	[[nodiscard]] ChatHelpers::VimMessageResult open(
+		not_null<Element*> view,
+		bool nearest);
+	bool openLinks(not_null<Element*> view);
+	void openDocument(
+		not_null<DocumentData*> document,
+		not_null<HistoryItem*> item);
+	bool startHints(std::vector<VimHint> hints);
 	void showMenu(not_null<Element*> view, bool reactions);
 	void changeSpeed(int steps);
 	void startVisual(not_null<Element*> view);
@@ -111,6 +119,7 @@ private:
 	HistoryItem *_visualAnchor = nullptr;
 	std::vector<HistoryItem*> _visualItems;
 	std::unique_ptr<VimLinkHints> _hints;
+	rpl::lifetime _downloading;
 
 };
 

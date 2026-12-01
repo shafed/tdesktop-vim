@@ -36,45 +36,47 @@ User mappings: `~/.config/telegram-vim/vimrc` (`<Leader>` is `\`).
 A count before `j` / `k` and the page keys repeats them: `5j`, `3k`, `2 Ctrl+D`.
 A count runs past neither end of the chat.
 
-| Key                 | Action                                                                             |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| `j` / `k`           | next / previous message (`j` on the last one returns to the field)                 |
-| `Ctrl+D` / `Ctrl+U` | half a page down / up                                                              |
-| `Ctrl+F` / `Ctrl+B` | a page down / up                                                                   |
-| `gg` / `G`          | first / last message of the chat (loads history if needed)                         |
-| `r`                 | reply, the field goes to Insert                                                    |
-| `Alt+R`             | reply in another chat: pick the chat, the reply goes to its field                  |
-| `e`                 | edit, the field goes to Insert                                                     |
-| `o`, `Enter`        | open photo / video, play voice / audio, open a file; a reply without media jumps to the original |
-|                     | without media: pause / resume the voice that is playing; if none is, play          |
-|                     | the first unlistened voice / round video, else the nearest voice / audio / video   |
-|                     | (below on a tie) and move the selection to it                                      |
-| `O`                 | like `o`, but plays the nearest one even if others are unlistened                  |
-| `s`                 | toggle the favourite reaction                                                      |
-| `Ns` (`1s`-`9s`)    | toggle the N-th reaction already on the message, counted as shown (no Stars)       |
-| `S`                 | full reactions panel: `hjkl` move, `Enter` sets, `/` or `i` search,                |
-|                     | `Esc` in the search returns to the panel, else closes,                             |
-|                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `Ctrl+H` / `Ctrl+L` previous / next set |
-| `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip     |
-|                     | `Ctrl+D` / `Ctrl+U` half a page, `Ctrl+F` / `Ctrl+B` a page, `gg` / `G` first / last |
-| `gx`                | letters at the visible links, mentions and hashtags; type one to open it           |
-| `gi`                | open the chat's profile and move into it                                           |
-| `gm` / `gr`         | jump to the next unread mention / reaction to you, the selection follows           |
-| `yy`                | copy the text                                                                      |
-| `yi`                | copy the image (photo, album or link preview)                                      |
-|                     | `yy` does it too when the message has no text                                      |
-| `dd`                | delete (with confirmation)                                                         |
-| `f`                 | forward                                                                            |
-| `p`                 | pin / unpin (with confirmation)                                                    |
-| `v`                 | visual: `j` / `k`, pages, `gg` / `G` select every message up to the cursor;        |
-|                     | `f`, `dd`, `yy` act on the selection; `v` again or `Esc` drops it                  |
-| `c`                 | caret on the message's text (Text selection below)                                 |
-| `V`                 | select all of the message's text in visual mode (Text selection below)             |
-| `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x                 |
-| `=`                 | reset the playback speed to 1x                                                     |
-| `Ctrl+H`            | go to the chat list, the chat stays open                                           |
-| `Esc`               | back to the field in Normal                                                        |
-| `i`                 | back to the field in Insert                                                        |
+| Key                 | Action                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `j` / `k`           | next / previous message (`j` on the last one returns to the field)                               |
+| `Ctrl+D` / `Ctrl+U` | half a page down / up                                                                            |
+| `Ctrl+F` / `Ctrl+B` | a page down / up                                                                                 |
+| `gg` / `G`          | first / last message of the chat (loads history if needed)                                       |
+| `r`                 | reply, the field goes to Insert                                                                  |
+| `Alt+R`             | reply in another chat: pick the chat, the reply goes to its field                                |
+| `e`                 | edit, the field goes to Insert                                                                   |
+| `o`, `Enter`        | open photo / video, play voice / audio, open a file (downloads it first if needed); a message |
+|                     | with a link opens it; a reply without media jumps to the original; if there are several of these |
+|                     | (reply, links) letters are shown as in `gx`, the reply first                                      |
+|                     | without media: pause / resume the voice that is playing; if none is, play                        |
+|                     | the first unlistened voice / round video, else the nearest voice / audio / video                 |
+|                     | (below on a tie) and move the selection to it                                                    |
+| `O`                 | like `o`, but plays the nearest one even if others are unlistened                                |
+| `s`                 | toggle the favourite reaction                                                                    |
+| `Ns` (`1s`-`9s`)    | toggle the N-th reaction already on the message, counted as shown (no Stars)                     |
+| `S`                 | full reactions panel: `hjkl` move, `Enter` sets, `/` or `i` search,                              |
+|                     | `Esc` in the search returns to the panel, else closes,                                           |
+|                     | `Ctrl+U` / `Ctrl+D` half a page up / down, `Ctrl+H` / `Ctrl+L` previous / next set               |
+| `R`                 | context menu: `j` / `k` move, `Enter` runs, `h` / `l` go to the reaction strip                   |
+|                     | `Ctrl+D` / `Ctrl+U` half a page, `Ctrl+F` / `Ctrl+B` a page, `gg` / `G` first / last             |
+| `gx`                | letters at the visible links, mentions and hashtags; type one to open it                         |
+| `gi`                | open the chat's profile and move into it                                                         |
+| `gm` / `gr`         | jump to the next unread mention / reaction to you, the selection follows                         |
+| `yy`                | copy the text                                                                                    |
+| `yi`                | copy the image (photo, album or link preview)                                                    |
+|                     | `yy` does it too when the message has no text                                                    |
+| `dd`                | delete (with confirmation)                                                                       |
+| `f`                 | forward                                                                                          |
+| `p`                 | pin / unpin (with confirmation)                                                                  |
+| `v`                 | visual: `j` / `k`, pages, `gg` / `G` select every message up to the cursor;                      |
+|                     | `f`, `dd`, `yy` act on the selection; `v` again or `Esc` drops it                                |
+| `c`                 | caret on the message's text (Text selection below)                                               |
+| `V`                 | select all of the message's text in visual mode (Text selection below)                           |
+| `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x                               |
+| `=`                 | reset the playback speed to 1x                                                                   |
+| `Ctrl+H`            | go to the chat list, the chat stays open                                                         |
+| `Esc`               | back to the field in Normal                                                                      |
+| `i`                 | back to the field in Insert                                                                      |
 
 ## Text selection
 
@@ -161,7 +163,8 @@ Opens in Normal; typing does not go into the search until you ask for it.
 | `gg` / `G`          | first / last chat                                 |
 | `Ctrl+D` / `Ctrl+U` | half a page down / up                             |
 | `Ctrl+F` / `Ctrl+B` | a page down / up                                  |
-| `l`, `o`, `Enter`   | choose the chat                                   |
+| `x`, `Space`        | mark / unmark the chat and move down              |
+| `l`, `o`, `Enter`   | choose the chat; with marked chats, send to them  |
 | `/`, `i`            | search; `Esc` returns to Normal keeping the query |
 | `Esc` in Normal     | clear the query, then close the box               |
 
