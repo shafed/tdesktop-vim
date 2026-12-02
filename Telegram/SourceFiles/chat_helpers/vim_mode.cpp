@@ -920,9 +920,16 @@ void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list) {
 			const auto widget = qobject_cast<QWidget*>(o);
 			if ((type != QEvent::KeyPress
 					&& type != QEvent::ShortcutOverride
-					&& type != QEvent::FocusIn)
+					&& type != QEvent::FocusIn
+					&& type != QEvent::MouseButtonPress)
 				|| !widget
 				|| !_list.isSearchField(widget)) {
+				return false;
+			} else if (type == QEvent::MouseButtonPress) {
+				if (static_cast<QMouseEvent*>(e)->button() == Qt::LeftButton) {
+					_insert = true;
+					updateCaret(widget);
+				}
 				return false;
 			} else if (type == QEvent::FocusIn) {
 				updateCaret(widget);
@@ -972,8 +979,11 @@ void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list) {
 
 	private:
 		void updateCaret(not_null<QWidget*> widget) {
-			if (const auto edit = qobject_cast<QTextEdit*>(widget.get())) {
-				edit->setCursorWidth(_insert ? 1 : 0);
+			for (auto w = widget.get(); w; w = w->parentWidget()) {
+				if (const auto edit = qobject_cast<QTextEdit*>(w)) {
+					edit->setCursorWidth(_insert ? 1 : 0);
+					return;
+				}
 			}
 		}
 

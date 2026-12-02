@@ -132,7 +132,7 @@ there. The selected row is tinted.
 | `l`, `o`, `Enter`   | press the row                                                  |
 | `h`, `Esc`          | back: out of a media list, else close the profile, to the chat |
 | `Ctrl+H`            | to the chat, the profile column stays open (a popup closes)    |
-| `/`, `i`            | in a list with a search field: type the query, `Esc` returns   |
+| `/`, `i`, click     | in a list with a search field: type the query, `Esc` returns   |
 
 Members of a group are not rows yet: they scroll with `Ctrl+D` / `Ctrl+U`.
 
@@ -165,7 +165,7 @@ Opens in Normal; typing does not go into the search until you ask for it.
 | `Ctrl+F` / `Ctrl+B` | a page down / up                                  |
 | `x`, `Space`        | mark / unmark the chat and move down              |
 | `l`, `o`, `Enter`   | choose the chat; with marked chats, send to them  |
-| `/`, `i`            | search; `Esc` returns to Normal keeping the query |
+| `/`, `i`, click     | search; `Esc` returns to Normal keeping the query |
 | `Esc` in Normal     | clear the query, then close the box               |
 
 ## Building
