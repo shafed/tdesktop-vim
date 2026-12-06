@@ -533,6 +533,8 @@ PRIVATE
     chat_helpers/gifs_list_widget.h
     chat_helpers/message_field.cpp
     chat_helpers/message_field.h
+    chat_helpers/vim_keyboard_layout.cpp
+    chat_helpers/vim_keyboard_layout.h
     chat_helpers/vim_mode.cpp
     chat_helpers/vim_mode.h
     chat_helpers/rich_paste_toast.cpp
@@ -2938,6 +2940,13 @@ elseif (build_winstore)
     set_target_properties(StartupTask PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${output_folder}
     )
+endif()
+
+if (LINUX)
+    # Vim mode reads the compositor's keymap (chat_helpers/vim_keyboard_layout).
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(VIM_KEYBOARD REQUIRED IMPORTED_TARGET wayland-client xkbcommon)
+    target_link_libraries(Telegram PRIVATE PkgConfig::VIM_KEYBOARD)
 endif()
 
 if (LINUX AND DESKTOP_APP_USE_PACKAGED)

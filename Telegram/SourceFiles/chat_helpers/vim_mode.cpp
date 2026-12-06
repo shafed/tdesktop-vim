@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/vim_mode.h"
 
+#include "chat_helpers/vim_keyboard_layout.h"
+
 #include "base/platform/base_platform_info.h"
 #include "core/application.h"
 #include "core/core_settings.h"
@@ -49,7 +51,17 @@ const auto kColemakDhOrtho = u"`qwfpbjluy;[]arstgmneio'zxcdvkh,."
 		QStandardPaths::GenericConfigLocation) + u"/telegram-vim/"_q;
 }
 
+// XKB keycode of the physical J key on Linux.
+constexpr auto kXkbKeyJ = 44;
+
+// Whether the keyboard that typed last is Colemak-DH: the compositor gives each
+// keyboard its own keymap, so the English layout is read from the keymap this
+// client has now. Without one (X11, other systems) the keyboard-layout file
+// written by the dotfiles decides.
 [[nodiscard]] bool UsesColemakLayout() {
+	if (const auto j = VimGroupZeroChar(kXkbKeyJ, false)) {
+		return (*j == u'n');
+	}
 	static const auto colemak = [] {
 		auto file = QFile(VimConfigPath() + u"keyboard-layout"_q);
 		return file.open(QIODevice::ReadOnly)
@@ -89,6 +101,15 @@ const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
 	const auto text = e->text();
 	if (text.size() != 1) {
 		return QChar();
+	}
+	if (kCyrillic.contains(text[0]) && Platform::IsLinux()) {
+		// The English letter of this physical key on the keyboard that typed it.
+		const auto zero = VimGroupZeroChar(
+			e->nativeScanCode(),
+			text[0].isUpper());
+		if (zero && zero->isPrint()) {
+			return *zero;
+		}
 	}
 	const auto latin = LatinLetter(text[0]);
 	if (latin != text[0]) {
@@ -1072,6 +1093,7 @@ QChar VimArrowChar(not_null<QKeyEvent*> e) {
 
 void InitVimMode(not_null<Ui::InputField*> field) {
 	QGuiApplication::styleHints()->setCursorFlashTime(0);
+	StartVimKeyboardLayout();
 	const auto handler = new Handler(field);
 	SetupIndicator(field, handler->statusValue());
 }
