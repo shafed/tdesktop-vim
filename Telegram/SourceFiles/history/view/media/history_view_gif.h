@@ -107,6 +107,7 @@ public:
 		const PaintContext &context,
 		Fn<QImage()> generateBackground) const override;
 	ClickHandlerPtr spoilerTagLink() const override;
+	ClickHandlerPtr transcribeLink() const override;
 	QImage spoilerTagBackground() const override;
 
 	void hideSpoilers() override;

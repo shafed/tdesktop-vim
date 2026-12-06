@@ -690,6 +690,7 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	case '>': return Command::SpeedUp;
 	case '<': return Command::SpeedDown;
 	case '=': return Command::SpeedReset;
+	case 't': return Command::Transcribe;
 	}
 	return std::nullopt;
 }

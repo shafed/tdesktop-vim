@@ -85,6 +85,7 @@ A count runs past neither end of the chat.
 | `V`                 | select all of the message's text in visual mode (Text selection below)                           |
 | `>` / `<`           | speed up / slow down voice, round video or audio playback by 0.25x                               |
 | `=`                 | reset the playback speed to 1x                                                                   |
+| `t`                 | transcribe a voice message or round video, or hide its text (the same as its transcribe button) |
 | `Ctrl+H`            | go to the chat list, the chat stays open                                                         |
 | `Esc`               | back to the field in Normal                                                                      |
 | `i`                 | back to the field in Insert                                                                      |

@@ -266,6 +266,9 @@ public:
 			Fn<QImage()> generateBackground) const {
 		Unexpected("Spoiler tag method call.");
 	}
+	[[nodiscard]] virtual ClickHandlerPtr transcribeLink() const {
+		return nullptr;
+	}
 	[[nodiscard]] virtual ClickHandlerPtr spoilerTagLink() const {
 		Unexpected("Spoiler tag method call.");
 	}

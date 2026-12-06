@@ -107,6 +107,7 @@ private:
 	bool startHints(std::vector<VimHint> hints);
 	void showMenu(not_null<Element*> view, bool reactions);
 	void changeSpeed(int steps);
+	void transcribe(not_null<Element*> view);
 	void startVisual(not_null<Element*> view);
 	void updateVisual();
 	void stopVisual(bool clear);

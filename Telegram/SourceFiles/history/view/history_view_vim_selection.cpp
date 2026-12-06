@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_element.h"
 #include "history/view/history_view_reply.h"
 #include "history/view/history_view_vim_hints.h"
+#include "history/view/media/history_view_media.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "history/view/reactions/history_view_reactions_selector.h"
@@ -217,6 +218,7 @@ Result VimSelection::command(Command command) {
 	case Command::SpeedUp: changeSpeed(1); break;
 	case Command::SpeedDown: changeSpeed(-1); break;
 	case Command::SpeedReset: changeSpeed(0); break;
+	case Command::Transcribe: transcribe(view); break;
 	case Command::Select:
 		if (_visualAnchor) {
 			stopVisual(true);
@@ -633,6 +635,16 @@ void VimSelection::stopVisual(bool clear) {
 
 void VimSelection::changeSpeed(int steps) {
 	_delegate->vimToast(u"%1x"_q.arg(ChangePlaybackSpeed(steps)));
+}
+
+void VimSelection::transcribe(not_null<Element*> view) {
+	// The media's own transcribe button: same premium, trial and length checks.
+	const auto media = view->media();
+	if (const auto link = media ? media->transcribeLink() : nullptr) {
+		_delegate->vimActivate(link, view->data()->fullId());
+	} else {
+		_delegate->vimToast(u"Nothing to transcribe"_q);
+	}
 }
 
 DocumentData *VimPlayableDocument(not_null<HistoryItem*> item) {
