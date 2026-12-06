@@ -4,8 +4,8 @@
 # v$_basever. tools/vim/package.sh packages an existing build instead.
 
 pkgname=telegram-desktop-vim
-pkgver=7.3.3
-_basever=7.3.3
+pkgver=7.5.1
+_basever=7.5.1
 _td_commit=c15d3f5a5de6e3ba5839822c451152e5e18bb700
 _wallet_engine_ver=0.0.7
 pkgrel=1
