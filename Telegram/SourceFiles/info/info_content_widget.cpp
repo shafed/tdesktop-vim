@@ -572,7 +572,7 @@ void ContentWidget::vimAct(ChatHelpers::VimListAction action) {
 		: vimButtons();
 	const auto area = _scroll->geometry();
 	const auto firstShown = [&]() -> Ui::AbstractButton* {
-		for (const auto button : list) {
+		for (const auto &button : list) {
 			if (button->mapTo(this, QPoint()).y() >= area.y()) {
 				return button;
 			}
