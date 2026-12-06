@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/emoji_list_widget.h"
 #include "chat_helpers/stickers_list_footer.h"
 #include "chat_helpers/stickers_list_widget.h"
+#include "chat_helpers/vim_mode.h"
 #include "window/window_session_controller.h"
 #include "boxes/premium_preview_box.h"
 #include "mainwidget.h"
@@ -1532,17 +1533,14 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 			} else if (_selector && _selector->keyboardExpanded()) {
 				return listKey(key);
 			}
-			const auto text = key->text();
-			const auto is = [&](QChar latin, QChar cyrillic) {
-				return (text == latin) || (text == cyrillic);
-			};
+			const auto latin = ChatHelpers::VimLatinChar(key);
 			const auto strip = _selector && _selector->keyboardActive();
 			const auto code = key->key();
-			const auto vertical = is('j', u'о') ? Qt::Key_Down
-				: is('k', u'л') ? Qt::Key_Up
+			const auto vertical = (latin == u'j') ? Qt::Key_Down
+				: (latin == u'k') ? Qt::Key_Up
 				: 0;
-			const auto horizontal = is('h', u'р') ? -1
-				: is('l', u'д') ? 1
+			const auto horizontal = (latin == u'h') ? -1
+				: (latin == u'l') ? 1
 				: (strip && code == Qt::Key_Left) ? -1
 				: (strip && code == Qt::Key_Right) ? 1
 				: 0;
@@ -1577,24 +1575,20 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 			}
 			const auto press = (e->type() == QEvent::KeyPress);
 			const auto mods = e->modifiers() & ~Qt::KeypadModifier;
-			const auto code = e->key();
-			const auto text = e->text();
-			const auto is = [&](QChar latin, QChar cyrillic) {
-				return (text == latin) || (text == cyrillic);
-			};
+			const auto code = ChatHelpers::VimCommandKey(e->key());
+			const auto latin = ChatHelpers::VimLatinChar(e);
 			const auto wasG = press && std::exchange(_pendingG, false);
 			auto pages = 0.;
 			auto top = false;
 			auto bottom = false;
 			if (mods == Qt::ControlModifier) {
-				// Cyrillic letters on the Latin keys' places.
-				pages = (code == Qt::Key_U || code == 0x0413)
+				pages = (code == Qt::Key_U)
 					? -0.5
-					: (code == Qt::Key_D || code == 0x0412)
+					: (code == Qt::Key_D)
 					? 0.5
-					: (code == Qt::Key_B || code == 0x0418)
+					: (code == Qt::Key_B)
 					? -1.
-					: (code == Qt::Key_F || code == 0x0410)
+					: (code == Qt::Key_F)
 					? 1.
 					: 0.;
 				if (!pages) {
@@ -1602,9 +1596,9 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 				}
 			} else if (mods & ~Qt::ShiftModifier) {
 				return false;
-			} else if (is('G', u'П')) {
+			} else if (latin == u'G') {
 				bottom = true;
-			} else if (is('g', u'п')) {
+			} else if (latin == u'g') {
 				if (press && !wasG) {
 					_pendingG = true;
 				}
@@ -1659,16 +1653,15 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 		}
 
 		bool pageKey(not_null<QKeyEvent*> e) {
-			const auto code = e->key();
-			// Cyrillic letters on the Latin keys' places.
-			const auto pages = (code == Qt::Key_U || code == 0x0413)
+			const auto code = ChatHelpers::VimCommandKey(e->key());
+			const auto pages = (code == Qt::Key_U)
 				? -0.5
-				: (code == Qt::Key_D || code == 0x0412)
+				: (code == Qt::Key_D)
 				? 0.5
 				: 0.;
-			const auto sets = (code == Qt::Key_H || code == 0x0420)
+			const auto sets = (code == Qt::Key_H)
 				? -1
-				: (code == Qt::Key_L || code == 0x0414)
+				: (code == Qt::Key_L)
 				? 1
 				: 0;
 			const auto list = _selector->keyboardList();
@@ -1702,21 +1695,21 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 				return true;
 			}
 			const auto text = e->text();
-			const auto is = [&](QChar latin, QChar cyrillic) {
-				return (text == latin) || (text == cyrillic);
-			};
-			const auto columns = (is('h', u'р') || code == Qt::Key_Left)
+			const auto latin = ChatHelpers::VimLatinChar(e);
+			const auto columns = (latin == u'h' || code == Qt::Key_Left)
 				? -1
-				: (is('l', u'д') || code == Qt::Key_Right)
+				: (latin == u'l' || code == Qt::Key_Right)
 				? 1
 				: 0;
-			const auto rows = (is('k', u'л') || code == Qt::Key_Up)
+			const auto rows = (latin == u'k' || code == Qt::Key_Up)
 				? -1
-				: (is('j', u'о') || code == Qt::Key_Down)
+				: (latin == u'j' || code == Qt::Key_Down)
 				? 1
 				: 0;
 			const auto choose = enter || (code == Qt::Key_Space);
-			const auto search = is('/', '.') || is('i', u'ш');
+			const auto search = (latin == u'/'
+				|| latin == u'i'
+				|| text == u"."_q);
 			const auto close = (code == Qt::Key_Escape);
 			if (!columns
 				&& !rows

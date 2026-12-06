@@ -6,6 +6,15 @@ forward box are driven by Vim-style keys. Russian (ЙЦУКЕН) layout works:
 keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 `Shift+4` (`;`) is `$`.
 
+The English layout used for this translation is QWERTY by default. To use
+Colemak-DH Ortholinear, put `colemak_dh_ortho` on the first line of
+`~/.config/telegram-vim/keyboard-layout` and restart Telegram. Set it to
+`qwerty` to switch back.
+
+The chat focus shortcuts follow the physical `H` and `L` positions on Linux.
+With Colemak-DH Ortholinear, those positions are `Ctrl+M` (chat list) and
+`Ctrl+I` (open chat). `Ctrl+H` and `Ctrl+L` also work when sent by firmware.
+
 ## Message field
 
 | Key                   | Action                                                  |

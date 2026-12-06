@@ -653,14 +653,13 @@ Widget::Widget(
 		const auto key = static_cast<QKeyEvent*>(e.get());
 		const auto focused = QApplication::focusWidget();
 		const auto mods = key->modifiers() & ~Qt::KeypadModifier;
+		const auto command = ChatHelpers::VimCommandKey(key->key());
 		if (!focused
 			|| (focused != this && !isAncestorOf(focused))
 			|| _searchHasFocus
 			|| mods != Qt::ControlModifier
-			|| (key->key() != Qt::Key_L
-				&& key->key() != Qt::Key_F
-				&& key->key() != 0x0414
-				&& key->key() != 0x0410)) {
+			|| (command != Qt::Key_F
+				&& !ChatHelpers::IsVimFocusChatShortcut(key))) {
 			return base::EventFilterResult::Continue;
 		}
 		e->accept();
@@ -4817,7 +4816,11 @@ bool Widget::processVimKey(not_null<QKeyEvent*> e) {
 		|| (_suggestions && !ChatHelpers::VimArrowChar(e).isNull())) {
 		return false;
 	}
-	const auto action = _vimKeys.process(e);
+	const auto processed = _vimKeys.process(e);
+	const auto action = (processed == Action::None
+		&& ChatHelpers::IsVimFocusChatShortcut(e))
+		? Action::FocusChat
+		: processed;
 	const auto count = ChatHelpers::VimListActionRepeats(action)
 		? _vimKeys.count()
 		: 1;

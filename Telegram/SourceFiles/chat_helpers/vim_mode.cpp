@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <fakevimhandler.h>
 
+#include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTimer>
@@ -38,8 +39,31 @@ using FakeVim::Internal::FakeVimHandler;
 
 const auto kCyrillic = u"ёйцукенгшщзхъфывапролджэячсмитьбю"
 	"ЁЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ"_q;
-const auto kLatin = u"`qwertyuiop[]asdfghjkl;'zxcvbnm,."
+const auto kQwerty = u"`qwertyuiop[]asdfghjkl;'zxcvbnm,."
 	"~QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>"_q;
+const auto kColemakDhOrtho = u"`qwfpbjluy;[]arstgmneio'zxcdvkh,."
+	"~QWFPBJLUY:{}ARSTGMNEIO\"ZXCDVKH<>"_q;
+
+[[nodiscard]] QString VimConfigPath() {
+	return QStandardPaths::writableLocation(
+		QStandardPaths::GenericConfigLocation) + u"/telegram-vim/"_q;
+}
+
+[[nodiscard]] bool UsesColemakLayout() {
+	static const auto colemak = [] {
+		auto file = QFile(VimConfigPath() + u"keyboard-layout"_q);
+		return file.open(QIODevice::ReadOnly)
+			&& (file.readLine().trimmed() == "colemak_dh_ortho");
+	}();
+	return colemak;
+}
+
+[[nodiscard]] QChar LatinLetter(QChar text) {
+	const auto index = kCyrillic.indexOf(text);
+	return (index < 0)
+		? text
+		: (UsesColemakLayout() ? kColemakDhOrtho : kQwerty)[index];
+}
 
 struct PhysicalSymbol {
 	QChar cyrillic;
@@ -65,8 +89,10 @@ const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
 	const auto text = e->text();
 	if (text.size() != 1) {
 		return QChar();
-	} else if (const auto index = kCyrillic.indexOf(text[0]); index >= 0) {
-		return kLatin[index];
+	}
+	const auto latin = LatinLetter(text[0]);
+	if (latin != text[0]) {
+		return latin;
 	}
 	const auto code = int(Platform::IsMac()
 		? e->nativeVirtualKey()
@@ -99,17 +125,29 @@ const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
 }
 
 [[nodiscard]] QString VimrcPath() {
-	return QStandardPaths::writableLocation(
-		QStandardPaths::GenericConfigLocation) + u"/telegram-vim/vimrc"_q;
+	return VimConfigPath() + u"vimrc"_q;
 }
 
-[[nodiscard]] bool IsControl(
+[[nodiscard]] bool IsFocusShortcut(
 		not_null<QKeyEvent*> e,
-		Qt::Key latin,
-		int cyrillic) {
+		Qt::Key qwerty,
+		Qt::Key colemak,
+		quint32 xkbKeycode) {
 	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
-	return (mods == Qt::ControlModifier)
-		&& (e->key() == latin || e->key() == cyrillic);
+	if (mods != Qt::ControlModifier) {
+		return false;
+	}
+	const auto key = VimCommandKey(e->key());
+	const auto scan = e->nativeScanCode();
+	return (key == qwerty)
+		|| (Platform::IsLinux() && scan == xkbKeycode)
+		|| ((!Platform::IsLinux() || !scan)
+			&& key == colemak
+			&& UsesColemakLayout());
+}
+
+[[nodiscard]] bool IsFocusChatListShortcut(not_null<QKeyEvent*> e) {
+	return IsFocusShortcut(e, Qt::Key_H, Qt::Key_M, 43);
 }
 
 [[nodiscard]] bool IsEnter(int key) {
@@ -121,15 +159,11 @@ const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
 	if (mods != Qt::ControlModifier) {
 		return 0.;
 	}
-	switch (e->key()) {
-	case Qt::Key_U:
-	case 0x0413: return -0.5; // Cyrillic letters on the Latin keys' places
-	case Qt::Key_D:
-	case 0x0412: return 0.5;
-	case Qt::Key_B:
-	case 0x0418: return -1.;
-	case Qt::Key_F:
-	case 0x0410: return 1.;
+	switch (VimCommandKey(e->key())) {
+	case Qt::Key_U: return -0.5;
+	case Qt::Key_D: return 0.5;
+	case Qt::Key_B: return -1.;
+	case Qt::Key_F: return 1.;
 	}
 	return 0.;
 }
@@ -267,7 +301,7 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 			return hintKey(key);
 		} else if ((_selecting || !_commandLine)
 			&& _messages.focusChats
-			&& IsControl(key, Qt::Key_H, 0x0420)) {
+			&& IsFocusChatListShortcut(key)) {
 			if (type == QEvent::KeyPress && _messages.focusChats()) {
 				finishSelection();
 			}
@@ -379,7 +413,7 @@ bool Handler::listKey(not_null<QKeyEvent*> e) {
 	const auto press = (e->type() == QEvent::KeyPress);
 	if (_hinting) {
 		return hintKey(e);
-	} else if (_messages.focusChats && IsControl(e, Qt::Key_H, 0x0420)) {
+	} else if (_messages.focusChats && IsFocusChatListShortcut(e)) {
 		if (press && _messages.focusChats()) {
 			finishSelection();
 		}
@@ -601,7 +635,7 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 			? Command::PageUp
 			: Command::PageDown;
 	} else if (mods == Qt::AltModifier
-		&& (e->key() == Qt::Key_R || e->key() == 0x041A)) {
+		&& (VimCommandKey(e->key()) == Qt::Key_R)) {
 		return Command::ReplyElsewhere;
 	} else if (mods & ~Qt::ShiftModifier) {
 		return std::nullopt;
@@ -709,8 +743,7 @@ bool Handler::routeToVim(not_null<QKeyEvent*> e) {
 		return false;
 	} else if (mods & Qt::ControlModifier) {
 		return !(mods & Qt::ShiftModifier)
-			&& (key != Qt::Key_V)
-			&& (key != 0x041C)
+			&& (VimCommandKey(key) != Qt::Key_V)
 			&& (key != Qt::Key_Tab)
 			&& (key != Qt::Key_Backtab)
 			&& (key < Qt::Key_0 || key > Qt::Key_9);
@@ -743,10 +776,14 @@ bool Handler::wantsEscape() {
 std::unique_ptr<QKeyEvent> Handler::latinized(
 		not_null<QKeyEvent*> e) {
 	const auto text = e->text();
-	if (_insert || _commandLine || text.size() != 1) {
+	const auto controlKey = (e->modifiers() & Qt::ControlModifier)
+		? VimCommandKey(e->key())
+		: e->key();
+	const auto mappedControl = (controlKey != e->key());
+	if (_insert || _commandLine || (!mappedControl && text.size() != 1)) {
 		return nullptr;
 	}
-	const auto latin = LatinChar(e);
+	const auto latin = mappedControl ? QChar(ushort(controlKey)) : LatinChar(e);
 	if (e->type() == QEvent::KeyPress) {
 		const auto argument = base::take(_awaitingChar);
 		if (argument) {
@@ -756,7 +793,12 @@ std::unique_ptr<QKeyEvent> Handler::latinized(
 	} else if (_awaitingChar) {
 		return nullptr;
 	}
-	if (latin == text[0]) {
+	if (mappedControl) {
+		return std::make_unique<QKeyEvent>(
+			e->type(),
+			controlKey,
+			e->modifiers());
+	} else if (latin == text[0]) {
 		return nullptr;
 	}
 	const auto key = latin.isLetter()
@@ -865,17 +907,12 @@ VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 	_count = std::max(counted, 1);
 	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
 	if (mods == Qt::ControlModifier) {
-		switch (e->key()) {
-		case Qt::Key_D:
-		case 0x0412: return Action::HalfPageDown;
-		case Qt::Key_F:
-		case 0x0410: return Action::PageDown;
-		case Qt::Key_U:
-		case 0x0413: return Action::HalfPageUp;
-		case Qt::Key_B:
-		case 0x0418: return Action::PageUp;
-		case Qt::Key_L:
-		case 0x0414: return Action::FocusChat;
+		switch (VimCommandKey(e->key())) {
+		case Qt::Key_D: return Action::HalfPageDown;
+		case Qt::Key_F: return Action::PageDown;
+		case Qt::Key_U: return Action::HalfPageUp;
+		case Qt::Key_B: return Action::PageUp;
+		case Qt::Key_L: return Action::FocusChat;
 		}
 		return Action::None;
 	} else if (mods & ~Qt::ShiftModifier) {
@@ -1017,6 +1054,16 @@ void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list) {
 
 QChar VimLatinChar(not_null<QKeyEvent*> e) {
 	return LatinChar(e);
+}
+
+int VimCommandKey(int key) {
+	return (key == u'Ё' || (key >= u'А' && key <= u'Я'))
+		? LatinLetter(QChar(ushort(key)).toLower()).toUpper().unicode()
+		: key;
+}
+
+bool IsVimFocusChatShortcut(not_null<QKeyEvent*> e) {
+	return IsFocusShortcut(e, Qt::Key_L, Qt::Key_I, 46);
 }
 
 QChar VimArrowChar(not_null<QKeyEvent*> e) {
