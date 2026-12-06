@@ -84,6 +84,20 @@ const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
 	return text[0];
 }
 
+// Unmodified arrows stand in for h/j/k/l wherever vim mode reads them.
+[[nodiscard]] QChar ArrowChar(not_null<QKeyEvent*> e) {
+	if (e->modifiers() & ~(Qt::KeypadModifier | Qt::GroupSwitchModifier)) {
+		return QChar();
+	}
+	switch (e->key()) {
+	case Qt::Key_Left: return u'h';
+	case Qt::Key_Down: return u'j';
+	case Qt::Key_Up: return u'k';
+	case Qt::Key_Right: return u'l';
+	}
+	return QChar();
+}
+
 [[nodiscard]] QString VimrcPath() {
 	return QStandardPaths::writableLocation(
 		QStandardPaths::GenericConfigLocation) + u"/telegram-vim/vimrc"_q;
@@ -342,7 +356,8 @@ bool Handler::firstLineUp(not_null<QKeyEvent*> e) const {
 		|| _insert
 		|| _commandLine
 		|| (e->modifiers() & ~(Qt::KeypadModifier | Qt::ShiftModifier))
-		|| (e->text() != u"k"_q && e->text() != u"л"_q)) {
+		|| (ArrowChar(e) != u'k'
+			&& LatinChar(e) != u'k')) {
 		return false;
 	}
 	auto cursor = _editor->textCursor();
@@ -378,7 +393,10 @@ bool Handler::listKey(not_null<QKeyEvent*> e) {
 	const auto key = e->key();
 	const auto plain = !(e->modifiers()
 		& ~(Qt::ShiftModifier | Qt::KeypadModifier));
-	const auto latin = (plain && key != Qt::Key_Escape && !IsEnter(key))
+	const auto arrow = ArrowChar(e);
+	const auto latin = !arrow.isNull()
+		? arrow
+		: (plain && key != Qt::Key_Escape && !IsEnter(key))
 		? LatinChar(e)
 		: QChar();
 	if (latin == u'/') {
@@ -552,7 +570,8 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 		|| (latin == u"i"_q && !(mods & ~Qt::ShiftModifier));
 	if (!command
 		&& !leave
-		&& ((mods & ~Qt::ShiftModifier) || text.isEmpty())) {
+		&& ((mods & ~Qt::ShiftModifier)
+			|| (text.isEmpty() && ArrowChar(e).isNull()))) {
 		return false;
 	}
 	e->accept();
@@ -862,11 +881,12 @@ VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 	} else if (mods & ~Qt::ShiftModifier) {
 		return Action::None;
 	}
+	const auto arrow = ArrowChar(e);
 	const auto text = e->text();
-	if (text.size() != 1 || !text[0].isPrint()) {
+	if (arrow.isNull() && (text.size() != 1 || !text[0].isPrint())) {
 		return Action::None;
 	}
-	const auto latin = LatinChar(e);
+	const auto latin = arrow.isNull() ? LatinChar(e) : arrow;
 	if (!pendingG
 		&& latin.isDigit()
 		&& (latin != u'0' || counted > 0)) {
@@ -997,6 +1017,10 @@ void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list) {
 
 QChar VimLatinChar(not_null<QKeyEvent*> e) {
 	return LatinChar(e);
+}
+
+QChar VimArrowChar(not_null<QKeyEvent*> e) {
+	return ArrowChar(e);
 }
 
 void InitVimMode(not_null<Ui::InputField*> field) {

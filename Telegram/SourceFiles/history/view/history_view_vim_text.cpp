@@ -480,10 +480,14 @@ VimTextResult VimTextMode::key(
 	const auto mods = e->modifiers()
 		& ~(Qt::KeypadModifier | Qt::GroupSwitchModifier);
 	const auto text = e->text();
-	if ((mods & ~Qt::ShiftModifier) || text.isEmpty() || !text[0].isPrint()) {
+	const auto arrow = ChatHelpers::VimArrowChar(e);
+	if (arrow.isNull()
+		&& ((mods & ~Qt::ShiftModifier)
+			|| text.isEmpty()
+			|| !text[0].isPrint())) {
 		return {};
 	}
-	const auto latin = ChatHelpers::VimLatinChar(e);
+	const auto latin = arrow.isNull() ? ChatHelpers::VimLatinChar(e) : arrow;
 	const auto visual = (_mode == Mode::Visual);
 	const auto count = base::take(_count);
 	const auto times = std::max(count, 1);
@@ -498,6 +502,9 @@ VimTextResult VimTextMode::key(
 	};
 	if (const auto pending = base::take(_pending); !pending.isNull()) {
 		if (u"fFtT"_q.contains(pending)) {
+			if (!arrow.isNull()) {
+				return swallow;
+			}
 			_lastFind = pending;
 			_lastFindChar = text[0];
 			return finding(pending, text[0]);

@@ -106,6 +106,7 @@ struct VimSearchList {
 };
 
 [[nodiscard]] QChar VimLatinChar(not_null<QKeyEvent*> e);
+[[nodiscard]] QChar VimArrowChar(not_null<QKeyEvent*> e);
 void InitVimMode(not_null<Ui::InputField*> field);
 void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list);
 void SetVimMessageSelection(

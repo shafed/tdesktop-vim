@@ -4813,7 +4813,8 @@ RowDescriptor Widget::resolveChatPrevious(RowDescriptor from) const {
 
 bool Widget::processVimKey(not_null<QKeyEvent*> e) {
 	using Action = ChatHelpers::VimListAction;
-	if (_searchHasFocus) {
+	if (_searchHasFocus
+		|| (_suggestions && !ChatHelpers::VimArrowChar(e).isNull())) {
 		return false;
 	}
 	const auto action = _vimKeys.process(e);
