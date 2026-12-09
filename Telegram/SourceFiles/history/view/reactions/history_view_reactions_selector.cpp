@@ -1590,7 +1590,7 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 			} else if (_selector && _selector->keyboardExpanded()) {
 				return listKey(key);
 			}
-			const auto latin = ChatHelpers::VimLatinChar(key);
+			const auto latin = ChatHelpers::VimCommandChar(key);
 			const auto strip = _selector && _selector->keyboardActive();
 			const auto code = key->key();
 			const auto vertical = (latin == u'j') ? Qt::Key_Down
@@ -1633,7 +1633,7 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 			const auto press = (e->type() == QEvent::KeyPress);
 			const auto mods = e->modifiers() & ~Qt::KeypadModifier;
 			const auto code = ChatHelpers::VimCommandKey(e->key());
-			const auto latin = ChatHelpers::VimLatinChar(e);
+			const auto latin = ChatHelpers::VimCommandChar(e);
 			const auto wasG = press && std::exchange(_pendingG, false);
 			auto pages = 0.;
 			auto top = false;
@@ -1752,7 +1752,7 @@ void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
 				return true;
 			}
 			const auto text = e->text();
-			const auto latin = ChatHelpers::VimLatinChar(e);
+			const auto latin = ChatHelpers::VimCommandChar(e);
 			const auto columns = (latin == u'h' || code == Qt::Key_Left)
 				? -1
 				: (latin == u'l' || code == Qt::Key_Right)

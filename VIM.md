@@ -9,9 +9,33 @@ keys are mapped by their physical place, so `ю` is `.`, `.` is `/` and
 On Wayland the English letter of a key is read from layout group 0 of the
 keymap the compositor sends for the keyboard that typed it, so each keyboard
 keeps its own English layout, also when they alternate in one window. Elsewhere
-the English layout is QWERTY by default; to use Colemak-DH Ortholinear, put
-`colemak_dh_ortho` on the first line of `~/.config/telegram-vim/keyboard-layout`
-and restart Telegram.
+the English layout is QWERTY by default; to use another one, put its name on
+the first line of `~/.config/telegram-vim/keyboard-layout` and restart
+Telegram: `colemak_dh_ortho` (Colemak-DH Ortholinear) or `gallium_s1`
+(Gallium with `f` and `y` swapped).
+
+### Gallium
+
+On a Gallium keyboard (detected by `h` on the QWERTY `J` key) the commands
+follow the same mnemonic scheme as nvim: the motions stay on the QWERTY
+`H J K L` keys, which print `p h a e`, and the three commands they push out
+move to the keys that print the leftover `j k l`. Everything else, `Ctrl`
+shortcuts included, goes by the printed letter. The tables below name the
+commands, so on Gallium read them through this one:
+
+| Key you press | Acts as                                  |
+| ------------- | ---------------------------------------- |
+| `p` / `P`     | `h` / `H`                                |
+| `h` / `H`     | `j` / `J`                                |
+| `a` / `A`     | `k` / `K`                                |
+| `e` / `E`     | `l` / `L`                                |
+| `j` / `J`     | `e` / `E` (word end, edit a message)     |
+| `k` / `K`     | `a` / `A` (append, "around" text object) |
+| `l` / `L`     | `p` / `P` (put, pin a message)           |
+
+So `dkw` deletes around a word, and `h` moves down a chat or a message.
+The key after `f`, `t`, `r`, `"`, `m`, `` ` ``, `'` and after `Space` (the
+vimrc leader maps) keeps its printed letter, as do the `gx` hint letters.
 
 The chat focus shortcuts follow the physical `H` and `L` positions on Linux.
 With Colemak-DH Ortholinear, those positions are `Ctrl+M` (chat list) and

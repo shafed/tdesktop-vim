@@ -487,7 +487,7 @@ VimTextResult VimTextMode::key(
 			|| !text[0].isPrint())) {
 		return {};
 	}
-	const auto latin = arrow.isNull() ? ChatHelpers::VimLatinChar(e) : arrow;
+	const auto latin = arrow.isNull() ? ChatHelpers::VimCommandChar(e) : arrow;
 	const auto visual = (_mode == Mode::Visual);
 	const auto count = base::take(_count);
 	const auto times = std::max(count, 1);

@@ -45,6 +45,18 @@ const auto kQwerty = u"`qwertyuiop[]asdfghjkl;'zxcvbnm,."
 	"~QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>"_q;
 const auto kColemakDhOrtho = u"`qwfpbjluy;[]arstgmneio'zxcdvkh,."
 	"~QWFPBJLUY:{}ARSTGMNEIO\"ZXCDVKH<>"_q;
+const auto kGalliumS1 = u"`bldcvjfou,-]nrtsgphaei/xqmwzky';"
+	"~BLDCVJFOU<_}NRTSGPHAEI?XQMWZKY\":"_q;
+
+// Gallium keeps the motions on the QWERTY HJKL keys, as nvim does.
+const auto kGalliumKeys = u"phaejklPHAEJKL"_q;
+const auto kGalliumVim = u"hjkleapHJKLEAP"_q;
+
+enum class EnglishLayout {
+	Qwerty,
+	ColemakDhOrtho,
+	Gallium,
+};
 
 [[nodiscard]] QString VimConfigPath() {
 	return QStandardPaths::writableLocation(
@@ -54,27 +66,42 @@ const auto kColemakDhOrtho = u"`qwfpbjluy;[]arstgmneio'zxcdvkh,."
 // XKB keycode of the physical J key on Linux.
 constexpr auto kXkbKeyJ = 44;
 
-// Whether the keyboard that typed last is Colemak-DH: the compositor gives each
-// keyboard its own keymap, so the English layout is read from the keymap this
-// client has now. Without one (X11, other systems) the keyboard-layout file
-// written by the dotfiles decides.
-[[nodiscard]] bool UsesColemakLayout() {
+// The English layout of the keyboard that typed last: the compositor gives
+// each keyboard its own keymap, so it is read from the keymap this client has
+// now. Without one (X11, other systems) the keyboard-layout file decides.
+[[nodiscard]] EnglishLayout CurrentLayout() {
 	if (const auto j = VimGroupZeroChar(kXkbKeyJ, false)) {
-		return (*j == u'n');
+		return (*j == u'n')
+			? EnglishLayout::ColemakDhOrtho
+			: (*j == u'h')
+			? EnglishLayout::Gallium
+			: EnglishLayout::Qwerty;
 	}
-	static const auto colemak = [] {
+	static const auto layout = [] {
 		auto file = QFile(VimConfigPath() + u"keyboard-layout"_q);
-		return file.open(QIODevice::ReadOnly)
-			&& (file.readLine().trimmed() == "colemak_dh_ortho");
+		const auto name = file.open(QIODevice::ReadOnly)
+			? file.readLine().trimmed()
+			: QByteArray();
+		return (name == "colemak_dh_ortho")
+			? EnglishLayout::ColemakDhOrtho
+			: (name == "gallium_s1")
+			? EnglishLayout::Gallium
+			: EnglishLayout::Qwerty;
 	}();
-	return colemak;
+	return layout;
 }
 
 [[nodiscard]] QChar LatinLetter(QChar text) {
 	const auto index = kCyrillic.indexOf(text);
-	return (index < 0)
-		? text
-		: (UsesColemakLayout() ? kColemakDhOrtho : kQwerty)[index];
+	if (index < 0) {
+		return text;
+	}
+	switch (CurrentLayout()) {
+	case EnglishLayout::ColemakDhOrtho: return kColemakDhOrtho[index];
+	case EnglishLayout::Gallium: return kGalliumS1[index];
+	case EnglishLayout::Qwerty: break;
+	}
+	return kQwerty[index];
 }
 
 struct PhysicalSymbol {
@@ -131,6 +158,15 @@ const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
 	return text[0];
 }
 
+[[nodiscard]] QChar CommandChar(not_null<QKeyEvent*> e) {
+	const auto latin = LatinChar(e);
+	if (CurrentLayout() != EnglishLayout::Gallium) {
+		return latin;
+	}
+	const auto index = kGalliumKeys.indexOf(latin);
+	return (index < 0) ? latin : kGalliumVim[index];
+}
+
 // Unmodified arrows stand in for h/j/k/l wherever vim mode reads them.
 [[nodiscard]] QChar ArrowChar(not_null<QKeyEvent*> e) {
 	if (e->modifiers() & ~(Qt::KeypadModifier | Qt::GroupSwitchModifier)) {
@@ -164,7 +200,7 @@ const auto kPhysicalSymbols = std::array<PhysicalSymbol, 8>{ {
 		|| (Platform::IsLinux() && scan == xkbKeycode)
 		|| ((!Platform::IsLinux() || !scan)
 			&& key == colemak
-			&& UsesColemakLayout());
+			&& (CurrentLayout() == EnglishLayout::ColemakDhOrtho));
 }
 
 [[nodiscard]] bool IsFocusChatListShortcut(not_null<QKeyEvent*> e) {
@@ -256,6 +292,7 @@ private:
 	bool _insert = false;
 	bool _commandLine = false;
 	bool _awaitingChar = false;
+	bool _literalNext = false;
 
 };
 
@@ -348,7 +385,7 @@ bool Handler::eventFilter(QObject *o, QEvent *e) {
 		if (type == QEvent::KeyPress && !_insert && !_commandLine) {
 			const auto plain = !(key->modifiers()
 				& ~(Qt::ShiftModifier | Qt::KeypadModifier));
-			const auto latin = plain ? LatinChar(key) : QChar();
+			const auto latin = plain ? CommandChar(key) : QChar();
 			const auto wasG = std::exchange(_normalG, false);
 			if (wasG && latin == u'x' && _messages.showHints) {
 				handleInput(u"<Esc>"_q);
@@ -412,7 +449,7 @@ bool Handler::firstLineUp(not_null<QKeyEvent*> e) const {
 		|| _commandLine
 		|| (e->modifiers() & ~(Qt::KeypadModifier | Qt::ShiftModifier))
 		|| (ArrowChar(e) != u'k'
-			&& LatinChar(e) != u'k')) {
+			&& CommandChar(e) != u'k')) {
 		return false;
 	}
 	auto cursor = _editor->textCursor();
@@ -452,7 +489,7 @@ bool Handler::listKey(not_null<QKeyEvent*> e) {
 	const auto latin = !arrow.isNull()
 		? arrow
 		: (plain && key != Qt::Key_Escape && !IsEnter(key))
-		? LatinChar(e)
+		? CommandChar(e)
 		: QChar();
 	if (latin == u'/') {
 		if (press) {
@@ -575,7 +612,7 @@ bool Handler::selectionKey(not_null<QKeyEvent*> e) {
 	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
 	auto command = selectionCommand(e);
 	const auto text = e->text();
-	const auto latinChar = LatinChar(e);
+	const auto latinChar = CommandChar(e);
 	const auto latin = latinChar.isNull() ? text : QString(latinChar);
 	auto count = 1;
 	if (press) {
@@ -671,7 +708,7 @@ std::optional<VimMessageCommand> Handler::selectionCommand(
 	if (e->text().size() != 1) {
 		return std::nullopt;
 	}
-	switch (LatinChar(e).unicode()) {
+	switch (CommandChar(e).unicode()) {
 	case 'j': return Command::Down;
 	case 'k': return Command::Up;
 	case 'G': return Command::Bottom;
@@ -805,13 +842,20 @@ std::unique_ptr<QKeyEvent> Handler::latinized(
 	if (_insert || _commandLine || (!mappedControl && text.size() != 1)) {
 		return nullptr;
 	}
-	const auto latin = mappedControl ? QChar(ushort(controlKey)) : LatinChar(e);
+	const auto literal = _literalNext;
+	const auto latin = mappedControl
+		? QChar(ushort(controlKey))
+		: literal
+		? LatinChar(e)
+		: CommandChar(e);
 	if (e->type() == QEvent::KeyPress) {
 		const auto argument = base::take(_awaitingChar);
+		_literalNext = false;
 		if (argument) {
 			return nullptr;
 		}
 		_awaitingChar = u"fFtTr"_q.contains(latin);
+		_literalNext = !literal && u"\"m'` "_q.contains(latin);
 	} else if (_awaitingChar) {
 		return nullptr;
 	}
@@ -945,7 +989,7 @@ VimListAction VimListKeys::process(not_null<QKeyEvent*> e) {
 	if (arrow.isNull() && (text.size() != 1 || !text[0].isPrint())) {
 		return Action::None;
 	}
-	const auto latin = arrow.isNull() ? LatinChar(e) : arrow;
+	const auto latin = arrow.isNull() ? CommandChar(e) : arrow;
 	if (!pendingG
 		&& latin.isDigit()
 		&& (latin != u'0' || counted > 0)) {
@@ -1074,8 +1118,8 @@ void InitVimSearchList(not_null<QWidget*> owner, VimSearchList list) {
 	new Filter(owner, std::move(list));
 }
 
-QChar VimLatinChar(not_null<QKeyEvent*> e) {
-	return LatinChar(e);
+QChar VimCommandChar(not_null<QKeyEvent*> e) {
+	return CommandChar(e);
 }
 
 int VimCommandKey(int key) {

@@ -106,7 +106,7 @@ struct VimSearchList {
 	Fn<void(VimListAction)> act;
 };
 
-[[nodiscard]] QChar VimLatinChar(not_null<QKeyEvent*> e);
+[[nodiscard]] QChar VimCommandChar(not_null<QKeyEvent*> e);
 [[nodiscard]] int VimCommandKey(int key);
 [[nodiscard]] bool IsVimFocusChatShortcut(not_null<QKeyEvent*> e);
 [[nodiscard]] QChar VimArrowChar(not_null<QKeyEvent*> e);
