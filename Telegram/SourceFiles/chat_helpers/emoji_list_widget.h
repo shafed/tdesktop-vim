@@ -426,7 +426,6 @@ private:
 		Api::SendOptions options = Api::SendOptions());
 	void selectEmoji(EmojiChosen data);
 	void selectCustom(FileChosen data);
-	void activateEmoji(OverEmoji over);
 	[[nodiscard]] const OverEmoji *keyboardOver() const;
 	void keyboardSelect(OverEmoji over);
 	void ensureVisible(OverEmoji over);

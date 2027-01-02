@@ -3115,28 +3115,6 @@ void EmojiListWidget::mouseReleaseEvent(QMouseEvent *e) {
 	}
 }
 
-void EmojiListWidget::activateEmoji(OverEmoji over) {
-	const auto section = over.section;
-	const auto index = over.index;
-	if (sectionInfo(section).collapsed
-		&& index + 1 == _columnCount * kCollapsedRows) {
-		if (_searchMode && section > 0) {
-			searchSetBySection(section).expanded = true;
-		} else if (section >= _staticCount) {
-			_custom[section - _staticCount].expanded = true;
-		}
-		resizeToWidth(width());
-		update();
-	} else if (const auto emoji = lookupOverEmoji(&over)) {
-		if (emoji->hasVariants() && !_picker->isHidden()) {
-			return;
-		}
-		selectEmoji(lookupChosen(emoji, &over));
-	} else if (const auto custom = lookupCustomEmoji(&over)) {
-		selectCustom(lookupChosen(custom, &over));
-	}
-}
-
 void EmojiListWidget::keyboardMove(int columns, int rows) {
 	struct Shown {
 		int section = 0;
