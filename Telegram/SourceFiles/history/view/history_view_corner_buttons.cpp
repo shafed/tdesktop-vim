@@ -348,6 +348,28 @@ void CornerButtons::reactionsClick() {
 	showAt(thread->unreadReactions().minLoaded());
 }
 
+HistoryItem *CornerButtons::vimJumpUnread(bool mentions) {
+	const auto history = lookupHistory();
+	if (!history) {
+		return nullptr;
+	}
+	const auto thread = _delegate->cornerButtonsThread();
+	const auto id = mentions
+		? thread->unreadMentions().minLoaded()
+		: thread->unreadReactions().minLoaded();
+	const auto item = id
+		? history->owner().message(history->peer, id)
+		: nullptr;
+	if (item) {
+		if (mentions) {
+			mentionsClick();
+		} else {
+			reactionsClick();
+		}
+	}
+	return item;
+}
+
 void CornerButtons::pollVotesClick() {
 	const auto history = lookupHistory();
 	if (!history) {

@@ -214,6 +214,7 @@ dialogsSpeakingStrokeNumerator: 16px;
 dialogsSpeakingDenominator: 8.;
 
 dialogsImportantBarHeight: 37px;
+dialogsSelectionBarWidth: 4px;
 
 dialogsWidthDuration: universalDuration;
 dialogsFilterSlideDuration: 200;

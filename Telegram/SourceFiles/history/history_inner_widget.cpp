@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/emoji_interactions.h"
 #include "chat_helpers/message_field.h"
 #include "chat_helpers/stickers_emoji_pack.h"
+#include "chat_helpers/vim_mode.h"
 #include "core/application.h"
 #include "core/application.h"
 #include "core/click_handler_types.h"
@@ -69,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/reactions/history_view_reactions_selector_keyboard.h"
 #include "history/view/history_view_about_view.h"
 #include "history/view/history_view_add_poll_option.h"
+#include "history/view/history_view_list_widget.h"
 #include "history/view/history_view_bot_thread_button.h"
 #include "history/view/history_view_context_menu.h"
 #include "history/view/history_view_copy_selection.h"
@@ -1659,7 +1661,7 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
 			context.selection = selection.selection;
 			context.fullMessageSelected = selection.fullMessageSelected;
 			context.messageSelection = selection.messageSelection;
-			context.highlight = _widget->itemHighlight(view->data());
+			context.highlight = itemHighlight(view->data());
 			view->draw(p, context);
 			processPainted(view, top, height);
 
@@ -1728,7 +1730,7 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
 				context.selection = selection.selection;
 				context.fullMessageSelected = selection.fullMessageSelected;
 				context.messageSelection = selection.messageSelection;
-				context.highlight = _widget->itemHighlight(item);
+				context.highlight = itemHighlight(item);
 				view->draw(p, context);
 				processPainted(view, top, height);
 			}
@@ -2572,6 +2574,7 @@ void HistoryInner::itemRemoved(not_null<const HistoryItem*> item) {
 	if (_accessibilitySelectionAnchor == item) {
 		_accessibilitySelectionAnchor = nullptr;
 	}
+	_vim.itemRemoved(item);
 	_accessibilityIdentities.remove(item);
 
 	if ((_dragSelFrom && _dragSelFrom->data() == item)
@@ -2647,6 +2650,15 @@ void HistoryInner::mouseActionFinish(
 		&& hasSelectedItems();
 	const auto needTextSelectionClear = simpleSelectionChange
 		&& hasSelectedText();
+	const auto vimClickItem = (button == Qt::LeftButton
+		&& !_pressWasInactive
+		&& !hasSelectedItems()
+		&& ((_mouseAction == MouseAction::PrepareSelect)
+			|| (_mouseAction == MouseAction::Selecting
+				&& !_dragSelFrom
+				&& _selectedTextSelection.empty())))
+		? _mouseActionItem
+		: nullptr;
 
 	_wasSelectedText = false;
 
@@ -2746,6 +2758,9 @@ void HistoryInner::mouseActionFinish(
 	_mouseTextAnchor = TextState();
 	_selectScroll.cancel();
 	_widget->updateTopBarSelection(keepFocus);
+	if (const auto view = viewByItem(vimClickItem)) {
+		_vim.selectByClick(view);
+	}
 
 	if (QGuiApplication::clipboard()->supportsSelection()
 		&& hasSelectedText()
@@ -2879,12 +2894,17 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 	if (e->reason() == QContextMenuEvent::Mouse) {
 		mouseActionUpdate(e->globalPos());
 	} else if (e->reason() == QContextMenuEvent::Keyboard) {
-		if (_accessibilityFocusedItem) {
+		if (_vim.item()) {
+			_dragStateItem = _vim.item();
+		} else if (_accessibilityFocusedItem) {
 			_dragStateItem = _accessibilityFocusedItem;
 		}
 	}
 
-	const auto link = ClickHandler::getActive();
+	const auto vimItem = (e->reason() == QContextMenuEvent::Keyboard)
+		? _vim.item()
+		: nullptr;
+	const auto link = vimItem ? ClickHandlerPtr() : ClickHandler::getActive();
 	if (_controller->showFrozenError()) {
 		return;
 	} else if (link
@@ -4008,7 +4028,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 	}
 	using namespace HistoryView::Reactions;
 	const auto desiredPosition = e->globalPos();
-	const auto reactItem = Element::Hovered()
+	const auto reactItem = vimItem
+		? vimItem
+		: Element::Hovered()
 		? Element::Hovered()->data().get()
 		: nullptr;
 	const auto attached = reactItem
@@ -4492,6 +4514,10 @@ void HistoryInner::keyPressEvent(QKeyEvent *e) {
 		}
 	}
 
+	if (hasSelectedText() && vimTextKey(e)) {
+		e->accept();
+		return;
+	}
 	if (e->key() == Qt::Key_Escape) {
 		_widget->escape();
 	} else if (e == QKeySequence::Copy
@@ -4713,6 +4739,9 @@ void HistoryInner::visibleAreaUpdated(int top, int bottom) {
 	auto scrolledUp = (top < _visibleAreaTop);
 	_visibleAreaTop = top;
 	_visibleAreaBottom = bottom;
+	if (_vim.pendingEdge()) {
+		crl::on_main(this, [=] { _vim.applyPendingEdge(); });
+	}
 	markReadMetricsStale();
 
 	// if history has pending resize events we should not update scrollTopItem
@@ -6390,6 +6419,311 @@ void HistoryInner::playPauseFocusedMedia() {
 				elementOpenDocument(document, item->fullId(), false);
 			}
 		}
+	}
+}
+
+bool HistoryInner::vimSelectLast() {
+	return _vim.selectLast();
+}
+
+ChatHelpers::VimMessageResult HistoryInner::vimMessageCommand(
+		ChatHelpers::VimMessageCommand command) {
+	return _vim.command(command);
+}
+
+bool HistoryInner::vimActive() const {
+	return _vim.item() != nullptr && !hasSelectedText();
+}
+
+bool HistoryInner::vimShowHints() {
+	return _vim.showHints();
+}
+
+bool HistoryInner::vimHintKey(QChar key) {
+	return _vim.hintKey(key);
+}
+
+void HistoryInner::vimFinishSelection() {
+	_vim.finish();
+}
+
+bool HistoryInner::vimTextSelected() const {
+	return hasSelectedText();
+}
+
+bool HistoryInner::vimSelectText(not_null<Element*> view, bool caret) {
+	const auto selection = caret
+		? _vimText.startCaret(view)
+		: _vimText.startVisualAll(view);
+	if (!selection) {
+		return false;
+	}
+	setTextSelection(view, *selection);
+	setFocus();
+	return true;
+}
+
+bool HistoryInner::vimTextKey(not_null<QKeyEvent*> e) {
+	using Action = HistoryView::VimTextAction;
+	const auto view = viewByItem(_selectedTextItem);
+	if (!view) {
+		return false;
+	}
+	const auto result = _vimText.key(view, _selectedTextSelection, e);
+	switch (result.action) {
+	case Action::None: return false;
+	case Action::Swallow: return true;
+	case Action::Update:
+		setTextSelection(view, result.selection);
+		return true;
+	case Action::Quote:
+		if (const auto selected = selectedQuote(_selectedTextItem)) {
+			_widget->replyToMessage({
+				.messageId = selected.item->fullId(),
+				.quote = selected.highlight.quote,
+				.quoteOffset = selected.highlight.quoteOffset,
+				.richQuote = selected.highlight.richQuote,
+			});
+			_widget->clearSelected();
+		}
+		_vimText.reset();
+		return true;
+	case Action::Copy:
+		if (canCopySelected()) {
+			copySelectedText();
+			vimToast(tr::lng_text_copied(tr::now));
+		}
+		[[fallthrough]];
+	case Action::Leave:
+		_vimText.reset();
+		clearSelected(true);
+		_vim.selectByClick(view);
+		return true;
+	}
+	return false;
+}
+
+void HistoryInner::vimSelectJumped(not_null<HistoryItem*> item) {
+	_vim.selectJumped(item);
+}
+
+bool HistoryInner::vimToggleReaction(int index) {
+	return _vim.toggleReaction(index);
+}
+
+bool HistoryInner::vimShowReactPremiumError(
+		not_null<HistoryItem*> item,
+		const Data::ReactionId &id) {
+	return Window::ShowReactPremiumError(_controller, item, id);
+}
+
+std::vector<HistoryView::Element*> HistoryInner::vimAccessible() const {
+	return accessibleElements();
+}
+
+HistoryView::Element *HistoryInner::vimViewFor(const HistoryItem *item) const {
+	return viewByItem(item);
+}
+
+int HistoryInner::vimTop(not_null<const Element*> view) const {
+	return itemTop(view);
+}
+
+int HistoryInner::vimLeft(not_null<const Element*> view) const {
+	return SelectionViewOffset(this, view);
+}
+
+int HistoryInner::vimVisibleTop() const {
+	return _visibleAreaTop;
+}
+
+int HistoryInner::vimVisibleBottom() const {
+	return _visibleAreaBottom;
+}
+
+void HistoryInner::vimScrollTo(int top) {
+	_scroll->scrollToY(std::clamp(top, 0, _scroll->scrollTopMax()));
+}
+
+void HistoryInner::vimRepaint(not_null<const Element*> view) {
+	repaintItem(view);
+}
+
+bool HistoryInner::vimEdgeLoaded(bool top) const {
+	return top
+		? (_migrated ? _migrated : _history.get())->loadedAtTop()
+		: _history->loadedAtBottom();
+}
+
+void HistoryInner::vimJumpToEdge(bool top) {
+	_widget->vimJumpToEdge(top);
+}
+
+bool HistoryInner::vimEnterSelection() {
+	return _widget->enterVimMessageSelection();
+}
+
+void HistoryInner::vimOpenPhoto(not_null<PhotoData*> photo, FullMsgId id) {
+	elementOpenPhoto(photo, id);
+}
+
+void HistoryInner::vimOpenDocument(
+		not_null<DocumentData*> document,
+		FullMsgId id) {
+	elementOpenDocument(document, id, false);
+}
+
+void HistoryInner::vimActivate(const ClickHandlerPtr &link, FullMsgId id) {
+	ActivateClickHandler(
+		window(),
+		link,
+		prepareClickContext(Qt::LeftButton, id));
+}
+
+Ui::PopupMenu *HistoryInner::vimShowMenu(QPoint position) {
+	auto e = QContextMenuEvent(
+		QContextMenuEvent::Keyboard,
+		position,
+		mapToGlobal(position));
+	showContextMenu(&e);
+	return _menu.get();
+}
+
+void HistoryInner::vimToast(const QString &text) {
+	_controller->showToast(text);
+}
+
+not_null<QWidget*> HistoryInner::vimWidget() {
+	return this;
+}
+
+ChatHelpers::VimMessageResult HistoryInner::vimAct(
+		ChatHelpers::VimMessageCommand command,
+		not_null<Element*> view) {
+	using Command = ChatHelpers::VimMessageCommand;
+	using Result = ChatHelpers::VimMessageResult;
+	switch (command) {
+	case Command::Reply:
+		_widget->replyToMessage(view->data());
+		return Result::Insert;
+	case Command::ReplyElsewhere:
+		_widget->replyInAnotherChat({ view->data()->fullId() });
+		break;
+	case Command::CopyImage: vimCopyImage(view); break;
+	case Command::React: toggleFavoriteReaction(view); break;
+	case Command::Copy: vimCopy(view); break;
+	case Command::SelectText:
+		return vimSelectText(view, false) ? Result::Leave : Result::Stay;
+	case Command::Caret:
+		return vimSelectText(view, true) ? Result::Leave : Result::Stay;
+	case Command::Delete: vimDelete(view->data()); break;
+	case Command::Edit: return vimEdit(view) ? Result::Insert : Result::Stay;
+	case Command::Forward: vimForward(view->data()); break;
+	case Command::Pin: vimPin(view->data()); break;
+	default: break;
+	}
+	return Result::Stay;
+}
+
+void HistoryInner::vimCopy(not_null<Element*> view) {
+	const auto item = view->data();
+	const auto media = view->media();
+	if (hasSelectedItems()) {
+		if (showCopyRestrictionForSelected()) {
+			return;
+		}
+		copySelectedText();
+	} else if (view->hasVisibleText() || (media && media->hasTextForCopy())) {
+		if (showCopyRestriction(item)) {
+			return;
+		}
+		copyContextText(item->fullId());
+	} else {
+		vimCopyImage(view);
+		return;
+	}
+	_controller->showToast(tr::lng_text_copied(tr::now));
+}
+
+void HistoryInner::vimDelete(not_null<HistoryItem*> item) {
+	if (hasSelectedItems()) {
+		const auto state = getSelectionState();
+		if (state.count == state.canDeleteCount) {
+			_widget->confirmDeleteSelected();
+		}
+	} else if (item->canDelete()) {
+		deleteAsGroup(item->fullId());
+	}
+}
+
+bool HistoryInner::vimEdit(not_null<Element*> view) {
+	const auto now = base::unixtime::now();
+	const auto textItem = view->textItem();
+	const auto item = view->data()->allowsEdit(now)
+		? view->data().get()
+		: (textItem && textItem->allowsEdit(now))
+		? textItem
+		: nullptr;
+	if (!item || hasSelectedItems()) {
+		return false;
+	}
+	_widget->editMessage(item, TextSelection());
+	return true;
+}
+
+void HistoryInner::vimForward(not_null<HistoryItem*> item) {
+	if (hasSelectedItems()) {
+		const auto state = getSelectionState();
+		if (state.count == state.canForwardCount) {
+			_widget->forwardSelected();
+		}
+	} else if (item->allowsForward()) {
+		forwardAsGroup(item->fullId());
+	}
+}
+
+void HistoryInner::vimPin(not_null<HistoryItem*> item) {
+	const auto group = session().data().groups().find(item);
+	const auto pinItem = ((item->canPin() && item->isPinned()) || !group)
+		? item
+		: group->items.front();
+	if (pinItem->canPin()) {
+		Window::ToggleMessagePinned(
+			_controller,
+			pinItem->fullId(),
+			!pinItem->isPinned());
+	}
+}
+
+void HistoryInner::vimSetSelected(not_null<Element*> view, bool selected) {
+	const auto item = view->data();
+	if (selected == isSelectedAsGroup(&_selected, item)
+		|| (selected && (!item->canBeSelected() || hasSelectRestriction()))) {
+		return;
+	}
+	changeSelectionAsGroup(
+		&_selected,
+		item,
+		selected ? SelectAction::Select : SelectAction::Deselect);
+	clearTextSelection();
+	repaintItem(item);
+	_widget->updateTopBarSelection();
+}
+
+Ui::ChatPaintHighlight HistoryInner::itemHighlight(
+		not_null<const HistoryItem*> item) const {
+	auto result = _widget->itemHighlight(item);
+	if (item == _vim.item()) {
+		result.opacity = 1.;
+		result.range = {};
+	}
+	return result;
+}
+
+void HistoryInner::vimCopyImage(not_null<Element*> view) {
+	const auto [photo, item] = HistoryView::VimMessagePhoto(view->data());
+	if (photo) {
+		copyContextImage(photo, item->fullId());
 	}
 }
 

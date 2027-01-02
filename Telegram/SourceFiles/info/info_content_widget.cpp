@@ -26,8 +26,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_layer_widget.h"
 #include "info/info_section_widget.h"
 #include "main/main_session.h"
+#include "mainwidget.h"
 #include "menu/menu_send.h"
 #include "ui/controls/swipe_handler.h"
+#include "ui/abstract_button.h"
+#include "ui/widgets/elastic_scroll.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/wrap/padding_wrap.h"
@@ -41,6 +44,18 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Info {
 namespace {
+
+constexpr auto kVimMarkOpacity = 0.15;
+
+[[nodiscard]] int VimPageStep(ChatHelpers::VimListAction action, int page) {
+	using Action = ChatHelpers::VimListAction;
+	const auto half = (action == Action::HalfPageDown)
+		|| (action == Action::HalfPageUp);
+	const auto down = (action == Action::HalfPageDown)
+		|| (action == Action::PageDown);
+	const auto step = half ? (page / 2) : page;
+	return down ? step : -step;
+}
 
 class FlexibleFiller final : public Ui::RpWidget {
 public:
@@ -110,6 +125,12 @@ ContentWidget::ContentWidget(
 	) | rpl::on_next([this] {
 		updateControlsGeometry();
 	}, lifetime());
+	ChatHelpers::InitVimSearchList(this, {
+		.isSearchField = [=](not_null<QWidget*> widget) {
+			return _searchField && _searchField->isAncestorOf(widget);
+		},
+		.act = [=](ChatHelpers::VimListAction action) { vimAct(action); },
+	});
 
 	_scroll->scrollTopChanges(
 	) | rpl::on_next([this] {
@@ -498,6 +519,224 @@ bool ContentWidget::processScrollKey(not_null<QKeyEvent*> e) {
 	}
 	_scroll->keyPressEvent(e);
 	return true;
+}
+
+bool ContentWidget::processVimKey(not_null<QKeyEvent*> e) {
+	using Action = ChatHelpers::VimListAction;
+	if (_searchField && Ui::InFocusChain(_searchField)) {
+		return false;
+	}
+	const auto key = e->key();
+	const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+	const auto processed = _vimKeys.process(e);
+	const auto action = (!mods
+		&& (key == Qt::Key_Return || key == Qt::Key_Enter))
+		? Action::Choose
+		: (mods == Qt::ControlModifier
+			&& (key == Qt::Key_H || key == 0x0420))
+		? Action::FocusChat
+		: processed;
+	if (action == Action::None) {
+		return false;
+	}
+	const auto count = ChatHelpers::VimListActionRepeats(action)
+		? _vimKeys.count()
+		: 1;
+	for (auto i = 0; i != count; ++i) {
+		vimAct(action);
+	}
+	return true;
+}
+
+void ContentWidget::vimAct(ChatHelpers::VimListAction action) {
+	using Action = ChatHelpers::VimListAction;
+	if (action == Action::FocusChat && _controller->wrap() == Wrap::Layer) {
+		action = Action::Back;
+	}
+	if (action == Action::Back) {
+		const auto wrap = _controller->wrapWidget().get();
+		if (const auto widget = dynamic_cast<WrapWidget*>(wrap)) {
+			widget->vimBack();
+		}
+		return;
+	} else if (action == Action::FocusChat) {
+		_controller->parentController()->content()->vimFocusChat();
+		return;
+	} else if (action == Action::Swallow || action == Action::Search) {
+		return;
+	}
+	const auto inner = vimInnerScroll();
+	const auto list = inner
+		? std::vector<not_null<Ui::AbstractButton*>>()
+		: vimButtons();
+	const auto area = _scroll->geometry();
+	const auto firstShown = [&]() -> Ui::AbstractButton* {
+		for (const auto &button : list) {
+			if (button->mapTo(this, QPoint()).y() >= area.y()) {
+				return button;
+			}
+		}
+		return nullptr;
+	};
+	const auto current = ranges::find_if(list, [&](auto button) {
+		return button.get() == _vimButton.data();
+	});
+	if (inner) {
+		const auto top = inner->scrollTop();
+		switch (action) {
+		case Action::Down:
+		case Action::Up: {
+			auto arrow = QKeyEvent(
+				QEvent::KeyPress,
+				(action == Action::Down) ? Qt::Key_Down : Qt::Key_Up,
+				Qt::NoModifier);
+			inner->keyPressEvent(&arrow);
+		} break;
+		case Action::HalfPageDown:
+		case Action::HalfPageUp:
+		case Action::PageDown:
+		case Action::PageUp:
+			inner->scrollToY(std::clamp(
+				top + VimPageStep(action, inner->height()),
+				0,
+				inner->scrollTopMax()));
+			break;
+		case Action::Top: inner->scrollToY(0); break;
+		case Action::Bottom: inner->scrollToY(inner->scrollTopMax()); break;
+		default: break;
+		}
+		return;
+	}
+	switch (action) {
+	case Action::Down:
+	case Action::Up:
+		if (list.empty()) {
+			auto arrow = QKeyEvent(
+				QEvent::KeyPress,
+				(action == Action::Down) ? Qt::Key_Down : Qt::Key_Up,
+				Qt::NoModifier);
+			_scroll->keyPressEvent(&arrow);
+		} else if (current == end(list)) {
+			const auto shown = firstShown();
+			vimSelect(shown ? shown : list.front().get());
+		} else if (action == Action::Down) {
+			if (current + 1 != end(list)) {
+				vimSelect(*(current + 1));
+			}
+		} else if (current != begin(list)) {
+			vimSelect(*(current - 1));
+		} else {
+			_scroll->scrollToY(0);
+		}
+		break;
+	case Action::HalfPageDown:
+	case Action::HalfPageUp:
+	case Action::PageDown:
+	case Action::PageUp:
+		vimScrollBy(VimPageStep(action, _scroll->height()));
+		vimSelect(firstShown());
+		break;
+	case Action::Top:
+	case Action::Bottom: {
+		const auto top = (action == Action::Top);
+		_scroll->scrollToY(top ? 0 : _scroll->scrollTopMax());
+		if (!list.empty()) {
+			vimSelect(top ? list.front() : list.back());
+		}
+	} break;
+	case Action::Choose:
+		if (const auto button = _vimButton.data()) {
+			button->clicked({}, Qt::LeftButton);
+		}
+		break;
+	default: break;
+	}
+}
+
+auto ContentWidget::vimButtons() const
+-> std::vector<not_null<Ui::AbstractButton*>> {
+	auto result = std::vector<not_null<Ui::AbstractButton*>>();
+	const auto collect = [&](const auto &self, const QObject *parent) -> void {
+		for (const auto child : parent->children()) {
+			const auto widget = qobject_cast<const QWidget*>(child);
+			if (!widget
+				|| widget == _searchWrap.get()
+				|| !widget->isVisibleTo(this)) {
+				continue;
+			} else if (const auto button = dynamic_cast<Ui::AbstractButton*>(
+					child)) {
+				if (!button->isDisabled() && !button->rect().isEmpty()) {
+					result.push_back(button);
+				}
+			} else {
+				self(self, child);
+			}
+		}
+	};
+	collect(collect, this);
+	ranges::sort(result, std::less<>(), [&](not_null<Ui::AbstractButton*> b) {
+		const auto position = b->mapTo(this, QPoint());
+		return std::pair(position.y(), position.x());
+	});
+	return result;
+}
+
+void ContentWidget::vimSelect(Ui::AbstractButton *button) {
+	_vimButton = button;
+	_vimMark = nullptr;
+	if (!button) {
+		return;
+	}
+	_vimMark = base::make_unique_q<Ui::RpWidget>(button);
+	const auto mark = _vimMark.get();
+	mark->setAttribute(Qt::WA_TransparentForMouseEvents);
+	button->sizeValue() | rpl::on_next([=](QSize size) {
+		mark->setGeometry(QRect(QPoint(), size));
+	}, mark->lifetime());
+	mark->paintRequest() | rpl::on_next([=] {
+		auto p = QPainter(mark);
+		p.setOpacity(kVimMarkOpacity);
+		p.fillRect(mark->rect(), st::windowBgActive);
+	}, mark->lifetime());
+	mark->show();
+	const auto top = button->mapTo(this, QPoint()).y();
+	const auto bottom = top + button->height();
+	const auto area = _scroll->geometry();
+	if (top < area.y()) {
+		vimScrollBy(top - area.y());
+	} else if (bottom > area.y() + area.height()) {
+		vimScrollBy(std::min(
+			bottom - area.y() - area.height(),
+			top - area.y()));
+	}
+}
+
+Ui::ElasticScroll *ContentWidget::vimInnerScroll() const {
+	const auto find = [&](
+			const auto &self,
+			const QObject *parent) -> Ui::ElasticScroll* {
+		for (const auto child : parent->children()) {
+			const auto widget = qobject_cast<const QWidget*>(child);
+			if (!widget || !widget->isVisibleTo(this)) {
+				continue;
+			}
+			const auto scroll = dynamic_cast<Ui::ElasticScroll*>(child);
+			if (scroll && scroll->scrollTopMax() > 0) {
+				return scroll;
+			} else if (const auto result = self(self, child)) {
+				return result;
+			}
+		}
+		return nullptr;
+	};
+	return find(find, this);
+}
+
+void ContentWidget::vimScrollBy(int delta) {
+	_scroll->scrollToY(std::clamp(
+		_scroll->scrollTop() + delta,
+		0,
+		_scroll->scrollTopMax()));
 }
 
 void ContentWidget::refreshSearchField(bool shown) {

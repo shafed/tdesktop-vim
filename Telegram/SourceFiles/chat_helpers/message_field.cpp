@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rect.h"
 #include "ui/ui_utility.h"
 #include "ui/vertical_list.h"
+#include "chat_helpers/vim_mode.h"
 #include "window/window_session_controller.h"
 
 #include "styles/style_boxes.h"
@@ -756,6 +757,7 @@ std::shared_ptr<Ui::ChatStyle> InitMessageField(
 		.allowPremiumEmoji = std::move(allowPremiumEmoji),
 	});
 	InitMessageFieldGeometry(field);
+	ChatHelpers::InitVimMode(field);
 	return style;
 }
 

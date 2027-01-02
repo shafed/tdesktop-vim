@@ -15,6 +15,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_keyboard_text_selection.h"
 #include "history/view/history_view_link_preview.h"
 #include "history/view/history_view_touch_scroll.h"
+#include "history/view/history_view_vim_selection.h"
+#include "history/view/history_view_vim_text.h"
 #include "history/history_inner_widget_accessibility.h"
 #include "history/history_view_highlight_manager.h"
 #include "history/history_view_top_toast.h"
@@ -42,6 +44,11 @@ namespace Main {
 class Session;
 } // namespace Main
 
+namespace ChatHelpers {
+enum class VimMessageCommand;
+enum class VimMessageResult;
+} // namespace ChatHelpers
+
 namespace Ui {
 class Show;
 class PopupMenu;
@@ -50,6 +57,7 @@ class ElasticScroll;
 class PlainShadow;
 struct ChatPaintContext;
 struct ChatPaintContextArgs;
+struct ChatPaintHighlight;
 enum class TouchScrollState;
 struct PeerUserpicView;
 class MessageSendingAnimationController;
@@ -216,6 +224,9 @@ public:
 	virtual void listAddTranslatedItems(
 		not_null<TranslateTracker*> tracker) = 0;
 	virtual Api::ReadMetricTag listReadMetricTag(not_null<HistoryItem*> item);
+
+	virtual void listVimJumpToEdge(bool top) {
+	}
 
 	// Methods that use Window::SessionController by default.
 	virtual not_null<Window::SessionController*> listWindow() = 0;
@@ -386,7 +397,8 @@ private:
 class ListWidget final
 	: public Ui::RpWidget
 	, public ElementDelegate
-	, public Ui::AbstractTooltipShower {
+	, public Ui::AbstractTooltipShower
+	, private VimSelectionDelegate {
 public:
 	ListWidget(
 		QWidget *parent,
@@ -564,6 +576,17 @@ public:
 		const TextState &replyState) const;
 	void toggleFavoriteReaction(not_null<Element*> view) const;
 
+	bool vimSelectLast();
+	ChatHelpers::VimMessageResult vimMessageCommand(
+		ChatHelpers::VimMessageCommand command);
+	bool vimShowHints();
+	bool vimHintKey(QChar key);
+	void vimFinishSelection();
+	[[nodiscard]] bool vimTextSelected() const;
+	void vimSelectJumped(not_null<HistoryItem*> item);
+	bool vimToggleReaction(int index);
+	void setVimEnterSelection(Fn<bool()> callback);
+
 
 	[[nodiscard]] auto scrollKeyEvents() const
 		-> rpl::producer<not_null<QKeyEvent*>>;
@@ -722,6 +745,42 @@ private:
 	[[nodiscard]] int accessibilityUnreadBarIndex() const;
 	void toggleMessageSelection();
 	void playPauseFocusedMedia();
+	[[nodiscard]] Ui::ChatPaintHighlight itemHighlight(
+		not_null<const HistoryItem*> item) const;
+	void vimCopyImage(not_null<Element*> view);
+	std::vector<Element*> vimAccessible() const override;
+	Element *vimViewFor(const HistoryItem *item) const override;
+	int vimTop(not_null<const Element*> view) const override;
+	int vimLeft(not_null<const Element*> view) const override;
+	int vimVisibleTop() const override;
+	int vimVisibleBottom() const override;
+	void vimScrollTo(int top) override;
+	void vimRepaint(not_null<const Element*> view) override;
+	bool vimEdgeLoaded(bool top) const override;
+	void vimJumpToEdge(bool top) override;
+	bool vimEnterSelection() override;
+	void vimOpenPhoto(not_null<PhotoData*> photo, FullMsgId id) override;
+	void vimOpenDocument(
+		not_null<DocumentData*> document,
+		FullMsgId id) override;
+	void vimActivate(const ClickHandlerPtr &link, FullMsgId id) override;
+	Ui::PopupMenu *vimShowMenu(QPoint position) override;
+	void vimToast(const QString &text) override;
+	void vimSetSelected(not_null<Element*> view, bool selected) override;
+	bool vimShowReactPremiumError(
+		not_null<HistoryItem*> item,
+		const Data::ReactionId &id) override;
+	not_null<QWidget*> vimWidget() override;
+	ChatHelpers::VimMessageResult vimAct(
+		ChatHelpers::VimMessageCommand command,
+		not_null<Element*> view) override;
+	void vimCopy(not_null<Element*> view);
+	void vimDelete(not_null<HistoryItem*> item);
+	bool vimEdit(not_null<Element*> view);
+	bool vimSelectText(not_null<Element*> view, bool caret);
+	bool vimTextKey(not_null<QKeyEvent*> e);
+	void vimForward(not_null<HistoryItem*> item);
+	void vimPin(not_null<HistoryItem*> item);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);
 	void announceAccessibilityFocus(int index);
 	void checkAnnounceFirstMessages();
@@ -1213,6 +1272,7 @@ private:
 	MessageSelection _selectedTextSelection;
 	TextForMimeData _selectedText;
 	KeyboardTextSelection _keyboardTextSelection;
+	VimTextMode _vimText;
 	SelectedMap _selected;
 	base::flat_set<FullMsgId> _dragSelected;
 	DragSelectAction _dragSelectAction = DragSelectAction::None;
@@ -1235,6 +1295,8 @@ private:
 	bool _announceFirstMessages = false;
 	HistoryItem *_accessibilityFocusedItem = nullptr;
 	HistoryItem *_accessibilitySelectionAnchor = nullptr;
+	VimSelection _vim{ this };
+	Fn<bool()> _vimEnterSelection;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,
 		quintptr> _accessibilityIdentities;

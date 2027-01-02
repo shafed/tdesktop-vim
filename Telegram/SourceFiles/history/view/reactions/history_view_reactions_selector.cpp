@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwidget.h"
 #include "menu/menu_send.h"
 #include "ui/platform/ui_platform_utility.h"
+#include "ui/widgets/menu/menu_item_base.h"
 #include "ui/text/text_custom_emoji.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/labels.h"
@@ -35,12 +36,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/integration.h"
 #include "ui/rect.h"
 #include "ui/ui_utility.h"
+#include "chat_helpers/vim_mode.h"
 #include "window/window_session_controller.h"
 
 #include <QtGui/QPainter>
 #include <QCoreApplication>
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
+
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QTextEdit>
 
 namespace HistoryView::Reactions {
 namespace {
@@ -866,6 +871,10 @@ void Selector::finishExpand() {
 		moveGridSelection(Qt::Key_Home);
 	} else {
 		_list->afterShown();
+		if (_vimKeyboard) {
+			_list->keyboardFocus(false);
+			_list->keyboardMove(0, 0);
+		}
 	}
 	_show->session().api().updateCustomEmoji();
 }
@@ -982,6 +991,50 @@ void Selector::mouseReleaseEvent(QMouseEvent *e) {
 #endif // !Q_OS_UNIX
 	}
 	_pressed = -1;
+	keyboardChoose();
+}
+
+bool Selector::keyboardActive() const {
+	return _strip && !_expandScheduled && (_keyboardIndex >= 0);
+}
+
+void Selector::keyboardMove(int delta) {
+	if (!_strip || _expandScheduled) {
+		return;
+	} else if (const auto count = _strip->count(); count > 0) {
+		_keyboardIndex = (_keyboardIndex < 0)
+			? 0
+			: std::clamp(_keyboardIndex + delta, 0, count - 1);
+		setSelected(_keyboardIndex);
+	}
+}
+
+void Selector::keyboardClear() {
+	if (_keyboardIndex >= 0) {
+		_keyboardIndex = -1;
+		setSelected(-1);
+	}
+}
+
+void Selector::keyboardEnable() {
+	_vimKeyboard = true;
+}
+
+void Selector::keyboardExpand() {
+	if (_strip) {
+		expand();
+	}
+}
+
+bool Selector::keyboardExpanded() const {
+	return _expandScheduled;
+}
+
+ChatHelpers::EmojiListWidget *Selector::keyboardList() const {
+	return _expandFinished ? _list : nullptr;
+}
+
+void Selector::keyboardChoose() {
 	activateStripSelection();
 }
 
@@ -1146,6 +1199,9 @@ void Selector::createList() {
 	st->padding.setTop(_skipy);
 	if (!_reactions.customAllowed) {
 		st->bg = st::transparent;
+	}
+	if (_vimKeyboard) {
+		st->overBg = st::emojiPanHover;
 	}
 	auto lists = _scroll->setOwnedWidget(
 		object_ptr<Ui::VerticalLayout>(_scroll));
@@ -1472,6 +1528,262 @@ auto AttachSelectorToMenu(
 	}, selector->lifetime());
 
 	return selector;
+}
+
+void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand) {
+	class Filter final : public QObject {
+	public:
+		Filter(not_null<Ui::PopupMenu*> menu, Selector *selector)
+		: QObject(menu.get())
+		, _menu(menu)
+		, _selector(selector) {
+			QCoreApplication::instance()->installEventFilter(this);
+		}
+
+		bool eventFilter(QObject *o, QEvent *e) override {
+			const auto type = e->type();
+			const auto widget = qobject_cast<QWidget*>(o);
+			if ((type != QEvent::KeyPress && type != QEvent::ShortcutOverride)
+				|| !widget
+				|| (widget != _menu && !_menu->isAncestorOf(widget))) {
+				return false;
+			}
+			const auto key = static_cast<QKeyEvent*>(e);
+			const auto mods = key->modifiers() & ~Qt::KeypadModifier;
+			if (_selector
+				&& _selector->keyboardExpanded()
+				&& mods == Qt::ControlModifier) {
+				return pageKey(key);
+			} else if (listJump(key)) {
+				return true;
+			} else if (mods & ~Qt::ShiftModifier) {
+				return false;
+			} else if (_selector && _selector->keyboardExpanded()) {
+				return listKey(key);
+			}
+			const auto latin = ChatHelpers::VimCommandChar(key);
+			const auto strip = _selector && _selector->keyboardActive();
+			const auto code = key->key();
+			const auto vertical = (latin == u'j') ? Qt::Key_Down
+				: (latin == u'k') ? Qt::Key_Up
+				: 0;
+			const auto horizontal = (latin == u'h') ? -1
+				: (latin == u'l') ? 1
+				: (strip && code == Qt::Key_Left) ? -1
+				: (strip && code == Qt::Key_Right) ? 1
+				: 0;
+			const auto choose = strip
+				&& (code == Qt::Key_Return
+					|| code == Qt::Key_Enter
+					|| code == Qt::Key_Space);
+			if (!vertical && !(horizontal && _selector) && !choose) {
+				return false;
+			} else if (type == QEvent::ShortcutOverride) {
+				e->accept();
+				return true;
+			} else if (vertical) {
+				if (_selector) {
+					_selector->keyboardClear();
+				}
+				auto arrow = QKeyEvent(QEvent::KeyPress, vertical, {});
+				QCoreApplication::sendEvent(widget, &arrow);
+			} else if (horizontal) {
+				_menu->menu()->clearSelection();
+				_selector->keyboardMove(horizontal);
+			} else {
+				_selector->keyboardChoose();
+			}
+			return true;
+		}
+
+	private:
+		bool listJump(not_null<QKeyEvent*> e) {
+			if (_selector && _selector->keyboardExpanded()) {
+				return false;
+			}
+			const auto press = (e->type() == QEvent::KeyPress);
+			const auto mods = e->modifiers() & ~Qt::KeypadModifier;
+			const auto code = ChatHelpers::VimCommandKey(e->key());
+			const auto latin = ChatHelpers::VimCommandChar(e);
+			const auto wasG = press && std::exchange(_pendingG, false);
+			auto pages = 0.;
+			auto top = false;
+			auto bottom = false;
+			if (mods == Qt::ControlModifier) {
+				pages = (code == Qt::Key_U)
+					? -0.5
+					: (code == Qt::Key_D)
+					? 0.5
+					: (code == Qt::Key_B)
+					? -1.
+					: (code == Qt::Key_F)
+					? 1.
+					: 0.;
+				if (!pages) {
+					return false;
+				}
+			} else if (mods & ~Qt::ShiftModifier) {
+				return false;
+			} else if (latin == u'G') {
+				bottom = true;
+			} else if (latin == u'g') {
+				if (press && !wasG) {
+					_pendingG = true;
+				}
+				top = wasG;
+			} else {
+				return false;
+			}
+			if (press && (pages || top || bottom)) {
+				jump(pages, top, bottom);
+			}
+			e->accept();
+			return true;
+		}
+
+		void jump(float64 pages, bool top, bool bottom) {
+			if (_selector) {
+				_selector->keyboardClear();
+			}
+			const auto menu = _menu->menu();
+			const auto &actions = menu->actions();
+			const auto count = int(actions.size());
+			const auto usable = [&](int i) {
+				return (i >= 0)
+					&& (i < count)
+					&& actions[i]->isEnabled()
+					&& !actions[i]->isSeparator();
+			};
+			const auto selected = menu->findSelectedAction();
+			const auto from = selected
+				? selected->index()
+				: (pages > 0.)
+				? -1
+				: count;
+			const auto raw = top
+				? 0
+				: bottom
+				? (count - 1)
+				: std::clamp(
+					from + int(std::lround(pages * count)),
+					0,
+					count - 1);
+			for (auto d = 0; d != count; ++d) {
+				const auto first = top ? (raw + d) : (raw - d);
+				const auto second = top ? (raw - d) : (raw + d);
+				for (const auto i : std::array{ first, second }) {
+					if (usable(i)) {
+						menu->setSelected(i, false);
+						return;
+					}
+				}
+			}
+		}
+
+		bool pageKey(not_null<QKeyEvent*> e) {
+			const auto code = ChatHelpers::VimCommandKey(e->key());
+			const auto pages = (code == Qt::Key_U)
+				? -0.5
+				: (code == Qt::Key_D)
+				? 0.5
+				: 0.;
+			const auto sets = (code == Qt::Key_H)
+				? -1
+				: (code == Qt::Key_L)
+				? 1
+				: 0;
+			const auto list = _selector->keyboardList();
+			if ((!pages && !sets)
+				|| !list
+				|| qobject_cast<QTextEdit*>(QApplication::focusWidget())) {
+				return false;
+			} else if (e->type() == QEvent::KeyPress && sets) {
+				list->keyboardJumpSection(sets);
+			} else if (e->type() == QEvent::KeyPress) {
+				list->keyboardPage(pages);
+			}
+			e->accept();
+			return true;
+		}
+
+		bool listKey(not_null<QKeyEvent*> e) {
+			const auto press = (e->type() == QEvent::KeyPress);
+			const auto code = e->key();
+			const auto enter = (code == Qt::Key_Return)
+				|| (code == Qt::Key_Enter);
+			const auto list = _selector->keyboardList();
+			if (qobject_cast<QTextEdit*>(QApplication::focusWidget())) {
+				if (code != Qt::Key_Escape && !enter) {
+					return false;
+				} else if (press && list) {
+					list->keyboardFocus(false);
+					list->keyboardMove(0, 0);
+				}
+				e->accept();
+				return true;
+			}
+			const auto text = e->text();
+			const auto latin = ChatHelpers::VimCommandChar(e);
+			const auto columns = (latin == u'h' || code == Qt::Key_Left)
+				? -1
+				: (latin == u'l' || code == Qt::Key_Right)
+				? 1
+				: 0;
+			const auto rows = (latin == u'k' || code == Qt::Key_Up)
+				? -1
+				: (latin == u'j' || code == Qt::Key_Down)
+				? 1
+				: 0;
+			const auto choose = enter || (code == Qt::Key_Space);
+			const auto search = (latin == u'/'
+				|| latin == u'i'
+				|| text == u"."_q);
+			const auto close = (code == Qt::Key_Escape);
+			if (!columns
+				&& !rows
+				&& !choose
+				&& !search
+				&& !close
+				&& text.isEmpty()) {
+				return false;
+			} else if (!press) {
+				e->accept();
+			} else if (close) {
+				_menu->hideMenu();
+			} else if (list && (columns || rows)) {
+				list->keyboardMove(columns, rows);
+			} else if (list && choose) {
+				list->keyboardChoose();
+			} else if (list && search) {
+				list->keyboardFocus(true);
+			}
+			return true;
+		}
+
+		const not_null<Ui::PopupMenu*> _menu;
+		const QPointer<Selector> _selector;
+		bool _pendingG = false;
+
+	};
+	auto selector = (Selector*)nullptr;
+	for (const auto child : menu->children()) {
+		if (const auto found = dynamic_cast<Selector*>(child)) {
+			selector = found;
+		}
+	}
+	new Filter(menu, selector);
+	if (selector) {
+		selector->keyboardEnable();
+		if (expand) {
+			using Phase = Ui::PopupMenu::AnimatePhase;
+			menu->animatePhaseValue(
+			) | rpl::filter(
+				rpl::mappers::_1 == Phase::Shown
+			) | rpl::take(1) | rpl::on_next([=] {
+				selector->keyboardExpand();
+			}, selector->lifetime());
+		}
+	}
 }
 
 TextWithEntities ItemReactionsAbout(not_null<HistoryItem*> item) {

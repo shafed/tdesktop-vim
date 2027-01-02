@@ -1130,49 +1130,18 @@ bool AddDeleteMessageAction(
 		const ContextMenuRequest &request,
 		not_null<ListWidget*> list) {
 	const auto item = request.item;
+	const auto asGroup = (request.pointState != PointState::GroupPart);
 	if (!request.selectedItems.empty()) {
 		return false;
-	} else if (!item || !item->canDelete()) {
+	} else if (!item || !CanDeleteMessage(item, asGroup)) {
 		return false;
 	}
 	const auto owner = &item->history()->owner();
-	const auto asGroup = (request.pointState != PointState::GroupPart);
-	if (asGroup) {
-		if (const auto group = owner->groups().find(item)) {
-			if (ranges::any_of(group->items, [](auto item) {
-				return item->isLocal() || !item->canDelete();
-			})) {
-				return false;
-			}
-		}
-	}
 	const auto controller = list->controller();
 	const auto itemId = item->fullId();
 	const auto callback = crl::guard(controller, [=] {
 		if (const auto item = owner->message(itemId)) {
-			if (asGroup) {
-				if (const auto group = owner->groups().find(item)) {
-					controller->show(Box<DeleteMessagesBox>(
-						&owner->session(),
-						owner->itemsToIds(group->items)));
-					return;
-				}
-			}
-			if (item->isUploading()) {
-				controller->cancelUploadLayer(item);
-				return;
-			}
-			const auto list = HistoryItemsList{ item };
-			if (CanCreateModerateMessagesBox(list)) {
-				const auto opt = DefaultModerateMessagesBoxOptions();
-				controller->show(Box(
-					CreateModerateMessagesBox,
-					ModerateMessagesBoxEntry{ .items = list },
-					nullptr,
-					opt));
-			} else {
-				controller->show(Box<DeleteMessagesBox>(item));
-			}
+			DeleteMessageWithConfirmation(controller, item, asGroup);
 		}
 	});
 	if (item->isUploading()) {
@@ -3229,6 +3198,57 @@ TextWithEntities TransribedText(not_null<HistoryItem*> item) {
 		return { entry.result };
 	}
 	return {};
+}
+
+bool CanEditMessageInList(
+		not_null<ListWidget*> list,
+		not_null<HistoryItem*> item) {
+	auto request = ContextMenuRequest(list->controller());
+	request.item = item;
+	return HasEditMessageAction(request, list)
+		&& item->allowsEdit(base::unixtime::now());
+}
+
+bool CanDeleteMessage(not_null<HistoryItem*> item, bool asGroup) {
+	if (!item->canDelete()) {
+		return false;
+	} else if (!asGroup) {
+		return true;
+	}
+	const auto group = item->history()->owner().groups().find(item);
+	return !group || ranges::none_of(group->items, [](auto item) {
+		return item->isLocal() || !item->canDelete();
+	});
+}
+
+void DeleteMessageWithConfirmation(
+		not_null<Window::SessionController*> controller,
+		not_null<HistoryItem*> item,
+		bool asGroup) {
+	const auto owner = &item->history()->owner();
+	if (asGroup) {
+		if (const auto group = owner->groups().find(item)) {
+			controller->show(Box<DeleteMessagesBox>(
+				&owner->session(),
+				owner->itemsToIds(group->items)));
+			return;
+		}
+	}
+	if (item->isUploading()) {
+		controller->cancelUploadLayer(item);
+		return;
+	}
+	const auto list = HistoryItemsList{ item };
+	if (CanCreateModerateMessagesBox(list)) {
+		const auto opt = DefaultModerateMessagesBoxOptions();
+		controller->show(Box(
+			CreateModerateMessagesBox,
+			ModerateMessagesBoxEntry{ .items = list },
+			nullptr,
+			opt));
+	} else {
+		controller->show(Box<DeleteMessagesBox>(item));
+	}
 }
 
 bool ItemHasTtl(HistoryItem *item) {

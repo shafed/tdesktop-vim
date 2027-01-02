@@ -3304,6 +3304,18 @@ base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(
 			return nullptr;
 		}
 
+		void vimToggleMark(not_null<PeerListRow*> row) {
+			if (row->peer()->isForum()
+				|| row->peer()->isMonoforum()
+				|| JoinedCommunityChats(row->peer())
+				|| showLockedError(row)) {
+				return;
+			}
+			delegate()->peerListSetRowChecked(row, !row->checked());
+			_selectionChanges.fire({});
+			refreshSuggestionChecked();
+		}
+
 		void setSuggestionShown(bool shown) {
 			if (_suggestionWrap) {
 				_suggestionWrap->toggle(shown, anim::type::instant);
@@ -3514,6 +3526,7 @@ base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(
 		};
 		auto box = Box<ListBox>(std::move(controller), std::move(init));
 		const auto boxRaw = box.data();
+		boxRaw->setupVimKeys();
 		boxRaw->setForwardOptions({
 			.sendersCount = sendersCount,
 			.captionsCount = captionsCount,
@@ -3672,6 +3685,17 @@ base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(
 			successCallback();
 		}
 	};
+
+	state->box->setVimMultiSelect([=](not_null<PeerListRow*> row) {
+		state->controller->vimToggleMark(row);
+	}, [=] {
+		const auto onstack = state->submit;
+		if (!state->controller->hasSelected() || !onstack) {
+			return false;
+		}
+		onstack({});
+		return true;
+	});
 
 	const auto sendMenuType = [=] {
 		const auto selected = state->box->collectSelectedRows();

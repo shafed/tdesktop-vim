@@ -1166,17 +1166,26 @@ void WrapWidget::resizeEvent(QResizeEvent *e) {
 
 void WrapWidget::keyPressEvent(QKeyEvent *e) {
 	if (_content
-		&& (_content->processZoomKey(e) || _content->processScrollKey(e))) {
+		&& (_content->processVimKey(e)
+			|| _content->processZoomKey(e)
+			|| _content->processScrollKey(e))) {
 		return;
 	}
 	if (e->key() == Qt::Key_Escape || e->key() == Qt::Key_Back) {
-		if (!closeByBackButton()) {
-			checkBeforeCloseByEscape(
-				[=] { _controller->showBackFromStack(); });
-		}
+		vimBack();
 		return;
 	}
 	SectionWidget::keyPressEvent(e);
+}
+
+void WrapWidget::vimBack() {
+	if (wrap() == Wrap::Side && !hasStackHistory()) {
+		const auto window = _controller->parentController();
+		window->closeThirdSection();
+		window->content()->vimFocusChat();
+	} else if (!closeByBackButton()) {
+		checkBeforeCloseByEscape([=] { _controller->showBackFromStack(); });
+	}
 }
 
 bool WrapWidget::closeByBackButton() {

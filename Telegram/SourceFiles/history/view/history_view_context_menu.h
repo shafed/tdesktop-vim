@@ -192,4 +192,15 @@ void AddEphemeralAboutAction(
 
 [[nodiscard]] bool ItemHasTtl(HistoryItem *item);
 
+[[nodiscard]] bool CanEditMessageInList(
+	not_null<ListWidget*> list,
+	not_null<HistoryItem*> item);
+[[nodiscard]] bool CanDeleteMessage(
+	not_null<HistoryItem*> item,
+	bool asGroup);
+void DeleteMessageWithConfirmation(
+	not_null<Window::SessionController*> controller,
+	not_null<HistoryItem*> item,
+	bool asGroup);
+
 } // namespace HistoryView

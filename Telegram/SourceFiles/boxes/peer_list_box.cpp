@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
+#include "chat_helpers/vim_mode.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_dialogs.h"
@@ -125,7 +126,9 @@ void PeerListBox::createMultiSelect() {
 		[this] { updateScrollSkips(); },
 		lifetime());
 	_select->entity()->setSubmittedCallback([=](Qt::KeyboardModifiers) {
-		content()->submitted();
+		if (!_vimSend || !_vimSend()) {
+			content()->submitted();
+		}
 	});
 	_select->entity()->setQueryChangedCallback([=](const QString &query) {
 		if (_customQueryChangedCallback) {
@@ -245,6 +248,54 @@ void PeerListBox::keyPressEvent(QKeyEvent *e) {
 	} else {
 		BoxContent::keyPressEvent(e);
 	}
+}
+
+void PeerListBox::setupVimKeys() {
+	using Action = ChatHelpers::VimListAction;
+	ChatHelpers::InitVimSearchList(this, {
+		.isSearchField = [=](not_null<QWidget*> widget) {
+			return _select && _select->isAncestorOf(widget);
+		},
+		.act = [=](Action action) {
+			constexpr auto kAll = 1 << 20;
+			switch (action) {
+			case Action::Down: content()->selectSkip(1); break;
+			case Action::Up: content()->selectSkip(-1); break;
+			case Action::HalfPageDown:
+				content()->selectSkipPage(height() / 2, 1);
+				break;
+			case Action::HalfPageUp:
+				content()->selectSkipPage(height() / 2, -1);
+				break;
+			case Action::PageDown: content()->selectSkipPage(height(), 1); break;
+			case Action::PageUp: content()->selectSkipPage(height(), -1); break;
+			case Action::Top:
+				content()->selectSkip(-kAll);
+				content()->selectSkip(1);
+				break;
+			case Action::Bottom: content()->selectSkip(kAll); break;
+			case Action::Choose:
+				if (!_vimSend || !_vimSend()) {
+					content()->submitted();
+				}
+				break;
+			case Action::Mark:
+				if (const auto row = _vimMark ? content()->selectedRow() : nullptr) {
+					_vimMark(row);
+					content()->selectSkip(1);
+				}
+				break;
+			default: break;
+			}
+		},
+	});
+}
+
+void PeerListBox::setVimMultiSelect(
+		Fn<void(not_null<PeerListRow*>)> mark,
+		Fn<bool()> send) {
+	_vimMark = std::move(mark);
+	_vimSend = std::move(send);
 }
 
 void PeerListBox::searchQueryChanged(const QString &query) {
@@ -2647,6 +2698,10 @@ void PeerListContent::setSearchQuery(
 		: _searchQuery;
 	_filterResults.clear();
 	clearSearchRows();
+}
+
+PeerListRow *PeerListContent::selectedRow() {
+	return getRow(_selected.index);
 }
 
 bool PeerListContent::submitted() {

@@ -2988,6 +2988,11 @@ bool Gif::needCornerStatusDisplay() const {
 		|| needInfoDisplay();
 }
 
+ClickHandlerPtr Gif::transcribeLink() const {
+	ensureTranscribeButton();
+	return _transcribe ? _transcribe->link() : nullptr;
+}
+
 void Gif::ensureTranscribeButton() const {
 	const auto media = _parent->data()->media();
 	if (_data->isVideoMessage()

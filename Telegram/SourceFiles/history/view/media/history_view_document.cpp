@@ -1804,6 +1804,11 @@ uint16 Document::fullSelectionLength() const {
 	return result;
 }
 
+ClickHandlerPtr Document::transcribeLink() const {
+	const auto voice = Get<HistoryDocumentVoice>();
+	return (voice && voice->transcribe) ? voice->transcribe->link() : nullptr;
+}
+
 bool Document::hasTextForCopy() const {
 	if (const auto voice = Get<HistoryDocumentVoice>()) {
 		if (!voice->transcribeText.isEmpty()) {

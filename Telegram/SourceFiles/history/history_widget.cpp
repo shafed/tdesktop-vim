@@ -153,10 +153,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/editor/iv_editor_session.h"
 #include "iv/iv_rich_message_serializer.h"
 #include "iv/iv_rich_page.h"
+#include "chat_helpers/vim_mode.h"
 #include "lang/lang_keys.h"
 #include "main/session/send_as_peers.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "mainwidget.h"
 #include "main/main_session_settings.h"
 #include "mainwidget.h"
 #include "media/audio/media_audio.h"
@@ -623,6 +625,45 @@ HistoryWidget::HistoryWidget(
 		return false;
 	});
 	InitMessageFieldFade(_field, st::historyComposeField.textBg);
+	ChatHelpers::SetVimMessageSelection(_field, {
+		.start = [=] { return _list && _list->vimSelectLast(); },
+		.command = [=](ChatHelpers::VimMessageCommand command) {
+			return _list
+				? _list->vimMessageCommand(command)
+				: ChatHelpers::VimMessageResult::Leave;
+		},
+		.finish = [=] {
+			if (_list) {
+				_list->vimFinishSelection();
+			}
+		},
+		.showHints = [=] { return _list && _list->vimShowHints(); },
+		.hintKey = [=](QChar key) { return _list && _list->vimHintKey(key); },
+		.focusChats = [=] {
+			return controller->content()->vimFocusChats();
+		},
+		.list = [=]() -> QWidget* { return _list.data(); },
+		.showProfile = [=] {
+			if (!_peer) {
+				return false;
+			} else if (!controller->content()->vimFocusProfile()) {
+				_topBar->infoClicked();
+				controller->content()->vimFocusProfile();
+			}
+			return true;
+		},
+		.jumpUnread = [=](bool mentions) {
+			const auto item = _cornerButtons.vimJumpUnread(mentions);
+			if (item && _list) {
+				_list->vimSelectJumped(item);
+			}
+			return (item != nullptr);
+		},
+		.toggleReaction = [=](int index) {
+			return _list && _list->vimToggleReaction(index);
+		},
+		.textSelected = [=] { return _list && _list->vimTextSelected(); },
+	});
 
 	setupFastButtonMode();
 	initAiButton();
@@ -2838,7 +2879,7 @@ void HistoryWidget::setInnerFocus() {
 		} else if (isChoosingTheme()) {
 			_chooseTheme->setFocus();
 		} else if (_showAnimation
-			|| _nonEmptySelection
+			|| (_nonEmptySelection && !_list->vimActive())
 			|| (_list && _list->wasSelectedText())
 			|| isRecording()
 			|| isJoinChannel()
@@ -2857,6 +2898,10 @@ void HistoryWidget::setInnerFocus() {
 	} else if (_scroll->isHidden()) {
 		setFocus();
 	}
+}
+
+bool HistoryWidget::enterVimMessageSelection() {
+	return ChatHelpers::EnterVimMessageSelection(_field);
 }
 
 bool HistoryWidget::notify_switchInlineBotButtonReceived(
@@ -3655,6 +3700,7 @@ void HistoryWidget::showHistory(
 		_scrollToAnimation.stop();
 
 		setHistory(nullptr);
+		ChatHelpers::ResetVimMode(_field);
 		_list = nullptr;
 		_peer = nullptr;
 		_suggestOptions = nullptr;
@@ -11116,6 +11162,17 @@ void HistoryWidget::clearFieldText(
 	setFieldText(TextWithTags(), events, fieldHistoryAction);
 }
 
+void HistoryWidget::replyInAnotherChat(FullReplyTo id) {
+	const auto item = session().data().message(id.messageId);
+	if (item && item->allowsForward()) {
+		HistoryView::Controls::ShowReplyToChatBox(
+			controller()->uiShow(),
+			id);
+	} else {
+		controller()->showToast(tr::lng_error_cant_reply_other(tr::now));
+	}
+}
+
 void HistoryWidget::restoreFieldText(
 		const TextWithTags &text,
 		int anchor,
@@ -11260,6 +11317,7 @@ void HistoryWidget::processReply(bool passive) {
 	if (!passive) {
 		saveDraftWithTextNow();
 		setInnerFocus();
+		ChatHelpers::EnterVimInsert(_field);
 	}
 }
 
@@ -11391,6 +11449,7 @@ void HistoryWidget::editMessage(
 
 	saveDraftWithTextNow();
 	setInnerFocus();
+	ChatHelpers::EnterVimInsert(_field);
 }
 
 void HistoryWidget::fillSenderUserpicMenu(
@@ -11804,11 +11863,37 @@ void HistoryWidget::escape() {
 	} else if ((_replyTo || _suggestOptions)
 		&& _field->getTextWithTags().empty()) {
 		cancelReplyOrSuggest();
+	} else if (_replyTo) {
+		cancelReply();
 	} else if (auto &voice = _voiceRecordBar; voice->isActive()) {
 		voice->showDiscardBox(nullptr, anim::type::normal);
 	} else {
 		_cancelRequests.fire({});
 	}
+}
+
+void HistoryWidget::vimJumpToEdge(bool top) {
+	if (!_history) {
+		return;
+	} else if (!top) {
+		controller()->showPeerHistory(
+			_peer,
+			Window::SectionShow::Way::Forward,
+			ShowAtTheEndMsgId);
+		return;
+	}
+	const auto weak = base::make_weak(this);
+	session().api().resolveJumpToDate(
+		Dialogs::Key(_history),
+		QDate(2013, 8, 1),
+		[=](not_null<PeerData*> peer, MsgId id) {
+			if (weak) {
+				controller()->showPeerHistory(
+					peer,
+					Window::SectionShow::Way::Forward,
+					id);
+			}
+		});
 }
 
 void HistoryWidget::clearSelected() {
@@ -11880,7 +11965,7 @@ void HistoryWidget::updateTopBarSelection(bool keepFocus) {
 		&& !Core::App().passcodeLocked()) {
 		if (isSearching() && !_nonEmptySelection) {
 			_composeSearch->setInnerFocus();
-		} else if (_nonEmptySelection
+		} else if ((_nonEmptySelection && !_list->vimActive())
 			|| (_list && _list->wasSelectedText())
 			|| isRecording()
 			|| isBotStart()

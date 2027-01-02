@@ -242,6 +242,7 @@ public:
 	void itemEdited(not_null<HistoryItem*> item);
 
 	void replyToMessage(FullReplyTo id);
+	void replyInAnotherChat(FullReplyTo id);
 	void replyToMessage(
 		not_null<HistoryItem*> item,
 		FullReplyTo fields = {});
@@ -305,6 +306,7 @@ public:
 
 	void activate();
 	void setInnerFocus();
+	[[nodiscard]] bool enterVimMessageSelection();
 	[[nodiscard]] rpl::producer<> cancelRequests() const {
 		return _cancelRequests.events();
 	}
@@ -321,6 +323,7 @@ public:
 
 	void forwardSelected();
 	void confirmDeleteSelected();
+	void vimJumpToEdge(bool top);
 	void clearSelected();
 
 	[[nodiscard]] SendMenu::Details sendMenuDetails() const override;

@@ -34,6 +34,7 @@ endif()
 include(cmake/lib_ffmpeg.cmake)
 include(cmake/lib_stripe.cmake)
 include(cmake/lib_tgcalls.cmake)
+include(cmake/lib_fakevim.cmake)
 include(cmake/lib_fido2.cmake)
 include(cmake/lib_zxcvbn.cmake)
 include(cmake/lib_widget_renderer.cmake)
@@ -89,6 +90,7 @@ set_target_properties(Telegram PROPERTIES AUTOMOC ON)
 
 target_link_libraries(Telegram
 PRIVATE
+    tdesktop::lib_fakevim
     tdesktop::lib_fido2
     tdesktop::lib_widget_renderer_platform
     tdesktop::lib_widget_sandbox_host
@@ -693,6 +695,10 @@ PRIVATE
     chat_helpers/gifs_list_widget.h
     chat_helpers/message_field.cpp
     chat_helpers/message_field.h
+    chat_helpers/vim_keyboard_layout.cpp
+    chat_helpers/vim_keyboard_layout.h
+    chat_helpers/vim_mode.cpp
+    chat_helpers/vim_mode.h
     chat_helpers/rich_paste_toast.cpp
     chat_helpers/rich_paste_toast.h
     chat_helpers/share_message_phrase_factory.cpp
@@ -1461,6 +1467,12 @@ PRIVATE
     history/view/history_view_keyboard_text_selection.h
     history/view/history_view_list_widget.cpp
     history/view/history_view_list_widget.h
+    history/view/history_view_vim_hints.cpp
+    history/view/history_view_vim_hints.h
+    history/view/history_view_vim_selection.cpp
+    history/view/history_view_vim_selection.h
+    history/view/history_view_vim_text.cpp
+    history/view/history_view_vim_text.h
     history/view/history_view_list_widget_kept.cpp
     history/view/history_view_list_widget_plain.cpp
     history/view/history_view_message.cpp
@@ -3632,6 +3644,13 @@ elseif (build_winstore)
     set_target_properties(StartupTask PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${output_folder}
     )
+endif()
+
+if (LINUX)
+    # Vim mode reads the compositor's keymap (chat_helpers/vim_keyboard_layout).
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(VIM_KEYBOARD REQUIRED IMPORTED_TARGET wayland-client xkbcommon)
+    target_link_libraries(Telegram PRIVATE PkgConfig::VIM_KEYBOARD)
 endif()
 
 if (LINUX AND DESKTOP_APP_USE_PACKAGED)

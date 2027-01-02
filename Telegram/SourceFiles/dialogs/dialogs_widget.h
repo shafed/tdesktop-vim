@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/animations.h"
 #include "ui/userpic_view.h"
 #include "window/section_widget.h"
+#include "chat_helpers/vim_mode.h"
 
 class ChannelData;
 
@@ -114,6 +115,7 @@ public:
 		not_null<Data::Forum*> forum,
 		const Window::SectionShow &params);
 	void setInnerFocus(bool unfocusSearch = false);
+	void vimFocus();
 	[[nodiscard]] bool searchHasFocus() const;
 	[[nodiscard]] bool searchOpened() const;
 
@@ -162,6 +164,7 @@ protected:
 	void dropEvent(QDropEvent *e) override;
 	void resizeEvent(QResizeEvent *e) override;
 	void keyPressEvent(QKeyEvent *e) override;
+	bool processVimKey(not_null<QKeyEvent*> e);
 	void inputMethodEvent(QInputMethodEvent *e) override;
 	void paintEvent(QPaintEvent *e) override;
 
@@ -434,6 +437,7 @@ private:
 	int _aboveScrollAdded = 0;
 	bool _storiesExplicitExpand = false;
 	bool _postponeProcessSearchFocusChange = false;
+	ChatHelpers::VimListKeys _vimKeys;
 
 	base::Timer _searchTimer;
 

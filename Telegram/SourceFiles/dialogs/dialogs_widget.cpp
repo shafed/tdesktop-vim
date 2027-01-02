@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_authorizations.h"
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
+#include "base/event_filter.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
 #include "base/options.h"
@@ -113,6 +114,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QMimeData>
 #include <QtGui/QShortcut>
 #include <QtGui/QTextBlock>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QTextEdit>
 
@@ -502,6 +504,40 @@ Widget::Widget(
 
 	_search->submits(
 	) | rpl::on_next([=] { submit(); }, _search->lifetime());
+
+	base::install_event_filter(_search->rawTextEdit(), [=](not_null<QEvent*> e) {
+		const auto type = e->type();
+		if ((type != QEvent::KeyPress && type != QEvent::ShortcutOverride)
+			|| static_cast<QKeyEvent*>(e.get())->key() != Qt::Key_Escape
+			|| _search->getLastText().isEmpty()) {
+			return base::EventFilterResult::Continue;
+		} else if (type == QEvent::KeyPress) {
+			setFocus();
+		}
+		e->accept();
+		return base::EventFilterResult::Cancel;
+	});
+
+	// Core::Application swallows every ShortcutOverride, so catch it first.
+	base::install_event_filter(this, qApp, [=](not_null<QEvent*> e) {
+		if (e->type() != QEvent::ShortcutOverride) {
+			return base::EventFilterResult::Continue;
+		}
+		const auto key = static_cast<QKeyEvent*>(e.get());
+		const auto focused = QApplication::focusWidget();
+		const auto mods = key->modifiers() & ~Qt::KeypadModifier;
+		const auto command = ChatHelpers::VimCommandKey(key->key());
+		if (!focused
+			|| (focused != this && !isAncestorOf(focused))
+			|| _searchHasFocus
+			|| mods != Qt::ControlModifier
+			|| (command != Qt::Key_F
+				&& !ChatHelpers::IsVimFocusChatShortcut(key))) {
+			return base::EventFilterResult::Continue;
+		}
+		e->accept();
+		return base::EventFilterResult::Cancel;
+	});
 
 	_search->setMimeDataHook([=](
 			not_null<const QMimeData*> data,
@@ -2750,6 +2786,11 @@ void Widget::checkUpdateStatus(bool ready, std::optional<int> percent) {
 		}
 		updateControlsGeometry();
 	}
+}
+
+void Widget::vimFocus() {
+	setInnerFocus(true);
+	_inner->vimSelectEntry(controller()->activeChatEntryCurrent());
 }
 
 void Widget::setInnerFocus(bool unfocusSearch) {
@@ -5034,8 +5075,53 @@ RowDescriptor Widget::resolveChatPrevious(RowDescriptor from) const {
 	return _inner->resolveChatPrevious(from);
 }
 
+bool Widget::processVimKey(not_null<QKeyEvent*> e) {
+	using Action = ChatHelpers::VimListAction;
+	if (_searchHasFocus
+		|| (_suggestions && !ChatHelpers::VimArrowChar(e).isNull())) {
+		return false;
+	}
+	const auto processed = _vimKeys.process(e);
+	const auto action = (processed == Action::None
+		&& ChatHelpers::IsVimFocusChatShortcut(e))
+		? Action::FocusChat
+		: processed;
+	const auto count = ChatHelpers::VimListActionRepeats(action)
+		? _vimKeys.count()
+		: 1;
+	const auto dispatch = [&](int key) {
+		for (auto i = 0; i != count; ++i) {
+			auto event = QKeyEvent(QEvent::KeyPress, key, Qt::NoModifier);
+			_inner->processKeyDispatch(&event);
+		}
+	};
+	switch (action) {
+	case Action::None: return false;
+	case Action::Swallow: break;
+	case Action::Down: dispatch(Qt::Key_Down); break;
+	case Action::Up: dispatch(Qt::Key_Up); break;
+	case Action::HalfPageDown:
+		_inner->selectSkipPage(_scroll->height() / 2, 1);
+		break;
+	case Action::HalfPageUp:
+		_inner->selectSkipPage(_scroll->height() / 2, -1);
+		break;
+	case Action::PageDown: dispatch(Qt::Key_PageDown); break;
+	case Action::PageUp: dispatch(Qt::Key_PageUp); break;
+	case Action::Top: dispatch(Qt::Key_Home); break;
+	case Action::Bottom: dispatch(Qt::Key_End); break;
+	case Action::Choose: submit(); break;
+	case Action::Back: escape(); break;
+	case Action::Search: _search->setFocus(); break;
+	case Action::FocusChat: controller()->content()->vimFocusChat(); break;
+	}
+	return true;
+}
+
 void Widget::keyPressEvent(QKeyEvent *e) {
-	if (e->key() == Qt::Key_Escape) {
+	if (processVimKey(e)) {
+		return;
+	} else if (e->key() == Qt::Key_Escape) {
 		escape();
 		//if (_openedForum) {
 		//	controller()->closeForum();

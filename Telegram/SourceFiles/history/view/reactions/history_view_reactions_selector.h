@@ -121,6 +121,15 @@ public:
 	}
 	[[nodiscard]] rpl::producer<> escapes() const;
 
+	[[nodiscard]] bool keyboardActive() const;
+	void keyboardMove(int delta);
+	void keyboardClear();
+	void keyboardChoose();
+	void keyboardEnable();
+	void keyboardExpand();
+	[[nodiscard]] bool keyboardExpanded() const;
+	[[nodiscard]] ChatHelpers::EmojiListWidget *keyboardList() const;
+
 	void updateShowState(
 		float64 progress,
 		float64 opacity,
@@ -250,6 +259,8 @@ private:
 	int _skipx = 0;
 	int _skipy = 0;
 	int _pressed = -1;
+	int _keyboardIndex = -1;
+	bool _vimKeyboard = false;
 	KeyboardNavigationState _keyboard;
 	crl::time _shownAt = 0;
 	bool _useTransparency = false;
@@ -286,5 +297,7 @@ enum class AttachSelectorResult {
 
 [[nodiscard]] TextWithEntities ItemReactionsAbout(
 	not_null<HistoryItem*> item);
+
+void SetupMenuKeyboard(not_null<Ui::PopupMenu*> menu, bool expand);
 
 } // namespace HistoryView::Reactions

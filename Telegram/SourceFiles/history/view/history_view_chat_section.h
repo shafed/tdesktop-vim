@@ -196,6 +196,7 @@ public:
 	Context listContext() override;
 	bool listScrollTo(int top, bool syntetic = true) override;
 	void listCancelRequest() override;
+	void listVimJumpToEdge(bool top) override;
 	void listDeleteRequest() override;
 	void listTryProcessKeyInput(not_null<QKeyEvent*> e) override;
 	rpl::producer<Data::MessagesSlice> listSource(

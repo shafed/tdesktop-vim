@@ -1381,6 +1381,36 @@ Image *MainWidget::newBackgroundThumb() {
 		: nullptr;
 }
 
+bool MainWidget::vimFocusChats() {
+	if (!_dialogs || _dialogs->isHidden()) {
+		return false;
+	}
+	_dialogs->vimFocus();
+	return true;
+}
+
+bool MainWidget::vimFocusChat() {
+	if (_mainSection && !_mainSection->isHidden()) {
+		_mainSection->setInnerFocus();
+	} else if (_history->peer() && !_history->isHidden()) {
+		_history->setInnerFocus();
+	} else {
+		return false;
+	}
+	return true;
+}
+
+bool MainWidget::vimFocusProfile() {
+	if (!_thirdSection || _thirdSection->isHidden()) {
+		return false;
+	}
+	// WHY: a section that is still sliding in keeps the focus only
+	// if it is inside it when the animation finishes.
+	_thirdSection->setFocus();
+	_thirdSection->setInnerFocus();
+	return true;
+}
+
 void MainWidget::setInnerFocus() {
 	const auto setTo = [&](auto &&widget) {
 		if (widget->isHidden()) {

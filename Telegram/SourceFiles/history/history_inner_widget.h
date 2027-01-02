@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_report.h"
 #include "history/view/history_view_cursor_state.h"
 #include "history/view/history_view_keyboard_text_selection.h"
+#include "history/view/history_view_vim_selection.h"
+#include "history/view/history_view_vim_text.h"
 #include "history/view/history_view_link_preview.h"
 #include "history/view/history_view_top_bar_widget.h"
 #include "history/view/history_view_touch_scroll.h"
@@ -87,6 +89,7 @@ class ChatStyle;
 class ElasticScroll;
 class PopupMenu;
 struct ChatPaintContext;
+struct ChatPaintHighlight;
 class PathShiftGradient;
 struct PeerUserpicView;
 } // namespace Ui
@@ -95,6 +98,11 @@ namespace Dialogs::Ui {
 using namespace ::Ui;
 class VideoUserpic;
 } // namespace Dialogs::Ui
+
+namespace ChatHelpers {
+enum class VimMessageCommand;
+enum class VimMessageResult;
+} // namespace ChatHelpers
 
 class HistoryInner;
 class HistoryMainElementDelegate;
@@ -119,7 +127,8 @@ private:
 class HistoryWidget;
 class HistoryInner
 	: public Ui::RpWidget
-	, public Ui::AbstractTooltipShower {
+	, public Ui::AbstractTooltipShower
+	, private HistoryView::VimSelectionDelegate {
 public:
 	using Element = HistoryView::Element;
 
@@ -309,6 +318,17 @@ public:
 	[[nodiscard]] auto sendIntroSticker() const
 		-> rpl::producer<not_null<DocumentData*>>;
 
+	bool vimSelectLast();
+	ChatHelpers::VimMessageResult vimMessageCommand(
+		ChatHelpers::VimMessageCommand command);
+	bool vimShowHints();
+	[[nodiscard]] bool vimActive() const;
+	bool vimHintKey(QChar key);
+	void vimFinishSelection();
+	[[nodiscard]] bool vimTextSelected() const;
+	void vimSelectJumped(not_null<HistoryItem*> item);
+	bool vimToggleReaction(int index);
+
 	[[nodiscard]] static auto DelegateMixin()
 	-> std::unique_ptr<HistoryMainElementDelegateMixin>;
 
@@ -338,6 +358,42 @@ private:
 	[[nodiscard]] int accessibilityUnreadBarIndex() const;
 	void toggleMessageSelection();
 	void playPauseFocusedMedia();
+	[[nodiscard]] Ui::ChatPaintHighlight itemHighlight(
+		not_null<const HistoryItem*> item) const;
+	void vimCopyImage(not_null<Element*> view);
+	std::vector<Element*> vimAccessible() const override;
+	Element *vimViewFor(const HistoryItem *item) const override;
+	int vimTop(not_null<const Element*> view) const override;
+	int vimLeft(not_null<const Element*> view) const override;
+	int vimVisibleTop() const override;
+	int vimVisibleBottom() const override;
+	void vimScrollTo(int top) override;
+	void vimRepaint(not_null<const Element*> view) override;
+	bool vimEdgeLoaded(bool top) const override;
+	void vimJumpToEdge(bool top) override;
+	bool vimEnterSelection() override;
+	void vimOpenPhoto(not_null<PhotoData*> photo, FullMsgId id) override;
+	void vimOpenDocument(
+		not_null<DocumentData*> document,
+		FullMsgId id) override;
+	void vimActivate(const ClickHandlerPtr &link, FullMsgId id) override;
+	Ui::PopupMenu *vimShowMenu(QPoint position) override;
+	void vimToast(const QString &text) override;
+	void vimSetSelected(not_null<Element*> view, bool selected) override;
+	bool vimShowReactPremiumError(
+		not_null<HistoryItem*> item,
+		const Data::ReactionId &id) override;
+	not_null<QWidget*> vimWidget() override;
+	ChatHelpers::VimMessageResult vimAct(
+		ChatHelpers::VimMessageCommand command,
+		not_null<Element*> view) override;
+	void vimCopy(not_null<Element*> view);
+	void vimDelete(not_null<HistoryItem*> item);
+	bool vimEdit(not_null<Element*> view);
+	bool vimSelectText(not_null<Element*> view, bool caret);
+	bool vimTextKey(not_null<QKeyEvent*> e);
+	void vimForward(not_null<HistoryItem*> item);
+	void vimPin(not_null<HistoryItem*> item);
 	void setAccessibilityFocusedItem(int index, HistoryItem *item);
 	void announceAccessibilityFocus(int index);
 	void checkAnnounceFirstMessages();
@@ -599,6 +655,7 @@ private:
 	int _accessibilityFocusedIndex = -1;
 	HistoryItem *_accessibilityFocusedItem = nullptr;
 	HistoryItem *_accessibilitySelectionAnchor = nullptr;
+	HistoryView::VimSelection _vim{ this };
 	bool _announceFirstMessages = false;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,
@@ -656,6 +713,7 @@ private:
 	MessageSelection _selectedTextSelection;
 	TextForMimeData _selectedText;
 	HistoryView::KeyboardTextSelection _keyboardTextSelection;
+	HistoryView::VimTextMode _vimText;
 	std::optional<Data::ReportInput> _chooseForReportReason;
 
 	const std::unique_ptr<Ui::PathShiftGradient> _pathGradient;

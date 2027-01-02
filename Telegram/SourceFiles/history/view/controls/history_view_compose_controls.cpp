@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/emoji_suggestions_widget.h"
 #include "chat_helpers/field_autocomplete.h"
 #include "chat_helpers/message_field.h"
+#include "chat_helpers/vim_mode.h"
 #include "chat_helpers/rich_paste_toast.h"
 #include "chat_helpers/tabbed_panel.h"
 #include "chat_helpers/tabbed_section.h"
@@ -6690,8 +6691,7 @@ bool ComposeControls::handleCancelRequest() {
 	} else if (isEditingMessage()) {
 		maybeCancelEditMessage();
 		return true;
-	} else if (replyingToMessage().replying()
-		&& _field->getTextWithTags().empty()) {
+	} else if (replyingToMessage().replying()) {
 		cancelReplyMessage();
 		return true;
 	} else if (readyToForward()) {
@@ -7141,6 +7141,15 @@ Ui::InputField *ComposeControls::fieldForMention() const {
 	return (_writeRestriction.current() || !_field->isVisible())
 		? nullptr
 		: _field.get();
+}
+
+void ComposeControls::setVimMessageSelection(
+		ChatHelpers::VimMessageSelection selection) {
+	ChatHelpers::SetVimMessageSelection(_field, std::move(selection));
+}
+
+bool ComposeControls::enterVimMessageSelection() {
+	return ChatHelpers::EnterVimMessageSelection(_field);
 }
 
 auto ComposeControls::fieldTabbed() const

@@ -184,6 +184,12 @@ public:
 	[[nodiscard]] rpl::producer<std::vector<QString>> searchQueries() const;
 	[[nodiscard]] rpl::producer<int> recentShownCount() const;
 
+	void keyboardMove(int columns, int rows);
+	void keyboardJumpSection(int delta);
+	void keyboardPage(float64 pages);
+	void keyboardChoose();
+	void keyboardFocus(bool search);
+
 protected:
 	void visibleTopBottomUpdated(
 		int visibleTop,
@@ -420,6 +426,9 @@ private:
 		Api::SendOptions options = Api::SendOptions());
 	void selectEmoji(EmojiChosen data);
 	void selectCustom(FileChosen data);
+	[[nodiscard]] const OverEmoji *keyboardOver() const;
+	void keyboardSelect(OverEmoji over);
+	void ensureVisible(OverEmoji over);
 	void paint(QPainter &p, ExpandingContext context, QRect clip);
 	void drawCollapsedBadge(QPainter &p, QPoint position, int count);
 	void drawRecent(
@@ -616,6 +625,8 @@ private:
 	OverState _pressed;
 	OverState _pickerSelected;
 	QPoint _lastMousePos;
+	std::optional<QPoint> _keyboardCursor;
+	std::optional<OverEmoji> _keyboardSelected;
 
 	base::Timer _searchRequestTimer;
 	object_ptr<EmojiColorPicker> _picker;

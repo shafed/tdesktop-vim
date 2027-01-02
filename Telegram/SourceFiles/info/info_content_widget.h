@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
+#include "chat_helpers/vim_mode.h"
 #include "info/statistics/info_statistics_tag.h"
 #include "info/info_flexible_scroll.h"
 #include "info/info_wrap_widget.h"
@@ -33,6 +34,8 @@ namespace Ui {
 namespace Controls {
 struct SwipeHandlerArgs;
 } // namespace Controls
+class AbstractButton;
+class ElasticScroll;
 class RoundRect;
 class ScrollArea;
 class InputField;
@@ -166,6 +169,7 @@ public:
 		return false;
 	}
 	bool processScrollKey(not_null<QKeyEvent*> e);
+	bool processVimKey(not_null<QKeyEvent*> e);
 
 	[[nodiscard]] int scrollBottomSkip() const;
 	[[nodiscard]] rpl::producer<int> scrollBottomSkipValue() const;
@@ -247,6 +251,12 @@ private:
 	void refreshSearchField(bool shown);
 	void setupSwipeHandler(not_null<Ui::RpWidget*> widget);
 	void updateInnerPadding();
+	void vimAct(ChatHelpers::VimListAction action);
+	[[nodiscard]] auto vimButtons() const
+		-> std::vector<not_null<Ui::AbstractButton*>>;
+	void vimSelect(Ui::AbstractButton *button);
+	void vimScrollBy(int delta);
+	[[nodiscard]] Ui::ElasticScroll *vimInnerScroll() const;
 
 	virtual std::shared_ptr<ContentMemento> doCreateMemento() = 0;
 
@@ -260,6 +270,9 @@ private:
 	Ui::PaddingWrap<Ui::RpWidget> *_innerWrap = nullptr;
 	base::unique_qptr<Ui::RpWidget> _searchWrap = nullptr;
 	QPointer<Ui::InputField> _searchField;
+	ChatHelpers::VimListKeys _vimKeys;
+	QPointer<Ui::AbstractButton> _vimButton;
+	base::unique_qptr<Ui::RpWidget> _vimMark;
 	int _innerDesiredHeight = 0;
 	rpl::variable<int> _innerTopReserve = 0;
 	int _additionalScroll = 0;

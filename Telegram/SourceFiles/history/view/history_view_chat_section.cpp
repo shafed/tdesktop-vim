@@ -123,6 +123,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rect.h"
 #include "ui/screen_reader_mode.h"
 #include "ui/ui_utility.h"
+#include "chat_helpers/vim_mode.h"
+#include "mainwidget.h"
 #include "window/window_controller.h"
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
@@ -1684,6 +1686,46 @@ void ChatWidget::setupComposeControls() {
 		.sendDisabledBySlowmode = SendDisabledBySlowmode(_peer),
 		.writeRestriction = std::move(writeRestriction),
 		.canSendTexts = std::move(canSendTexts),
+	});
+	_composeControls->setVimMessageSelection({
+		.start = [=] { return _inner && _inner->vimSelectLast(); },
+		.command = [=](ChatHelpers::VimMessageCommand command) {
+			return _inner
+				? _inner->vimMessageCommand(command)
+				: ChatHelpers::VimMessageResult::Leave;
+		},
+		.finish = [=] {
+			if (_inner) {
+				_inner->vimFinishSelection();
+			}
+		},
+		.showHints = [=] { return _inner && _inner->vimShowHints(); },
+		.hintKey = [=](QChar key) { return _inner && _inner->vimHintKey(key); },
+		.focusChats = [=] {
+			return controller()->content()->vimFocusChats();
+		},
+		.list = [=]() -> QWidget* { return _inner.data(); },
+		.showProfile = [=] {
+			if (!controller()->content()->vimFocusProfile()) {
+				_topBar->infoClicked();
+				controller()->content()->vimFocusProfile();
+			}
+			return true;
+		},
+		.jumpUnread = [=](bool mentions) {
+			const auto item = _cornerButtons.vimJumpUnread(mentions);
+			if (item && _inner) {
+				_inner->vimSelectJumped(item);
+			}
+			return (item != nullptr);
+		},
+		.toggleReaction = [=](int index) {
+			return _inner && _inner->vimToggleReaction(index);
+		},
+		.textSelected = [=] { return _inner && _inner->vimTextSelected(); },
+	});
+	_inner->setVimEnterSelection([=] {
+		return _composeControls->enterVimMessageSelection();
 	});
 
 	_composeControls->height(
@@ -5274,6 +5316,14 @@ bool ChatWidget::listScrollTo(int top, bool syntetic) {
 	}
 	_synteticScrollEvent = false;
 	return scrolled;
+}
+
+void ChatWidget::listVimJumpToEdge(bool top) {
+	if (top) {
+		showAtStart();
+	} else {
+		showAtEnd();
+	}
 }
 
 void ChatWidget::listCancelRequest() {

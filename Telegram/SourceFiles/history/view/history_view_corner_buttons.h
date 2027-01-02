@@ -80,6 +80,7 @@ public:
 	void mentionsClick();
 	void reactionsClick();
 	void pollVotesClick();
+	HistoryItem *vimJumpUnread(bool mentions);
 
 	void clearReplyReturns();
 	[[nodiscard]] QVector<FullMsgId> replyReturns() const;
