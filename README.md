@@ -1,6 +1,6 @@
 # Telegram Desktop with Vim keys
 
-A personal fork of Telegram Desktop 7.3.3 that adds Vim-style keyboard control.
+A personal fork of Telegram Desktop 7.6.0 that adds Vim-style keyboard control.
 The message field runs [FakeVim](https://github.com/hluk/FakeVim), and the
 messages, the chat list and the forward box are driven by Vim keys. Everything
 also works in the Russian (ЙЦУКЕН) layout: keys are mapped by their physical

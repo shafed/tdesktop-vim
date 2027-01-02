@@ -1,6 +1,6 @@
 # Telegram Desktop with Vim keys
 
-Personal fork of Telegram Desktop 7.3.3 for one user (GitHub `shafed`), branch
+Personal fork of Telegram Desktop 7.6.0 for one user (GitHub `shafed`), branch
 `main`, remote `fork`. Talk to the owner in Russian; code, commits and `VIM.md`
 stay in English. `CLAUDE.md` is a symlink to this file.
 
